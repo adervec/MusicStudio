@@ -968,7 +968,8 @@ export default function App() {
           if (!(await canWriteQuietly(dir))) throw new Error(t('Backup folder is locked — click the folder chip to unlock, then retry.'));
           const folder = async () => { const now = await freshProject(p.id); if (!now) throw new Error(t('album was deleted')); return albumFolderPath(now, groupsRef.current); };
           const save = async (title, clipId, blob, ext = extOf(blob.type, tk.fileName)) => { const name = `${sanitizeFilename(title || 'Track')}_${clipId.slice(-5)}.${ext}`; await writeToDir(dir, `${await folder()}/${name}`, blob); return name; };
-          const portal = () => { try { const key = 'portal-activity', a = JSON.parse(localStorage.getItem(key) || '[]'); a.push([Math.round(Date.now() / 1000), 'MusicStudio', 'compose', 1]); localStorage.setItem(key, JSON.stringify(a.slice(-2000))); } catch { /* quota */ } };
+          // House session ledger (standard 25): one 'compose' row per finished generation; the id keeps a retry from counting twice.
+          const portal = (id) => { try { window.appFont?.logSession?.({ kind: 'compose', amount: 1, id }); } catch { /* ledger is best-effort */ } };
           let twin = null;
           const qcOf = async (blob, expectSec) => { try { const ab = await decodeBlob(blob); const ch = [ab.getChannelData(0), ...(ab.numberOfChannels > 1 ? [ab.getChannelData(1)] : [])]; const m = qcMetrics(ch, ab.sampleRate); return { ...qcGrade(m, expectSec), ...m }; } catch { return null; } };
           // A new take becomes the track's audio; whatever was there is kept as a take.
@@ -991,14 +992,14 @@ export default function App() {
             await patchTrack(p.id, tk.id, { status: 'gen' });
             const v = job.video || {};
             const { blob, songId } = await videoToMusic({ videos: job.videos || [], description: tk.prompt || '', tags: v.tags || [], model: musicModelFor(tk), addSfx: !!v.addSfx, useAudioRef: !!v.useAudioRef }, apiKey);
-            portal();
+            portal(`${job.id}:${Date.now()}`);
             const clipId = uid('clip_'); await putClip(clipId, blob);
             const durationMs = await clipDurationMs(blob);
             await adopt({ id: uid('k_'), clipId, durationMs, sizeBytes: blob.size, mime: blob.type, backupFile: await save(tk.title, clipId, blob), songId, qc: await qcOf(blob, 0), at: Date.now(), model: musicModelFor(tk), meta: { title: '', description: `scored from ${(job.videos || []).map((x) => x.name).join(', ')}`, genres: [], languages: [] } });
           } else if (tk.type === 'sfx') {
             await patchTrack(p.id, tk.id, { status: 'gen' });
             const blob = await soundEffect({ text: tk.text, durationSec: tk.sfxDuration || null, loop: !!tk.loop, promptInfluence: tk.promptInfluence ?? 0.3, model: tk.sfxModel || SFX_MODELS[0].id }, apiKey);
-            portal();
+            portal(`${job.id}:${Date.now()}`);
             const clipId = uid('clip_'); await putClip(clipId, blob);
             await adopt({ id: uid('k_'), clipId, durationMs: await clipDurationMs(blob), sizeBytes: blob.size, mime: blob.type, backupFile: await save(tk.title, clipId, blob), qc: await qcOf(blob, 0), at: Date.now(), model: tk.sfxModel || SFX_MODELS[0].id });
           } else if (tk.type === 'music') {
@@ -1012,7 +1013,7 @@ export default function App() {
               const seed = tk.lockSeed && Number.isInteger(tk.seed) && i === 0 ? tk.seed : Math.floor(Math.random() * 2147483647);
               const body = composeBody(tk, { model, seed, phonetic: tk.phonetic ?? !!prefs.phoneticNames, c2pa: !!prefs.c2pa, finetuneId: tk.finetuneId || '', finetuneStrength: tk.finetuneStrength ?? 1, plan: job.plan || null });
               const { blob, songId, meta } = await composeDetailed(body, apiKey);
-              portal();
+              portal(`${job.id}:${Date.now()}`);
               const clipId = uid('clip_'); await putClip(clipId, blob);
               const durationMs = await clipDurationMs(blob);
               const qc = await qcOf(blob, (body.music_length_ms || planMs(body.composition_plan)) / 1000);
@@ -1034,7 +1035,7 @@ export default function App() {
             const k = trackKey(tk);
             twin = k && p.tracks.find((x) => x.id !== tk.id && x.clipId && trackKey(x) === k);
             let blob = twin ? await getClip(twin.clipId) : null;
-            if (!blob) { await patchTrack(p.id, tk.id, { status: 'gen' }); blob = await tts({ text: tk.text, voiceId: tk.voiceId, model: tk.ttsModel, apiKey }); portal(); }
+            if (!blob) { await patchTrack(p.id, tk.id, { status: 'gen' }); blob = await tts({ text: tk.text, voiceId: tk.voiceId, model: tk.ttsModel, apiKey }); portal(`${job.id}:${Date.now()}`); }
             const clipId = tk.clipId || uid('clip_'); // a regenerated line overwrites its own clip + file (same name)
             await putClip(clipId, blob);
             const durationMs = await clipDurationMs(blob);

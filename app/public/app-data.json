@@ -1,0 +1,8 @@
+{
+ "schema": 4,
+ "localStorage": ["ms-*"],
+ "indexedDB": ["MusicStudio"],
+ "drive": ["musicstudio-catalog.json", "musicstudio-requests.json"],
+ "caches": [],
+ "export": "Settings > App data backup > Back up app data"
+}
