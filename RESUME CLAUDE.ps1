@@ -1,1 +1,1 @@
-claude --dangerously-skip-permissions --resume
+claude --permission-mode acceptEdits --resume
