@@ -35,11 +35,11 @@ import Library from './components/Library.jsx';
 import { ensureGroupPath, pairItems } from './album/library.js';
 import DeviceSync from './components/DeviceSync.jsx';
 import CloudLibrary from './components/CloudLibrary.jsx';
-import { driveConnect, driveDisconnect, driveConnected, driveProfile, driveUploadJson, driveDownloadJson, driveStat, driveClientId, CATALOG_FILE, REQUEST_FILE } from './cloud/drive.js';
-import { buildCatalog, buildRequests, requestsPending } from './cloud/catalog.js';
+import { driveConnect, driveDisconnect, driveProfile, driveDownloadJson, driveStat, driveSync, mergeRecords, cloudAvailable, CATALOG_FILE, REQUEST_FILE } from './cloud/drive.js';
+import { buildCatalog, buildRequests, requestsPending, mergeCatalog, mergeRequests } from './cloud/catalog.js';
 import { t } from './i18n.js';
 
-const DEFAULT_PREFS = { confirmSpend: true, takes: 1, phoneticNames: false, c2pa: false, folderHelper: false, musicModel: 'latest', ttsModel: 'eleven_multilingual_v2', defaultVoiceId: '', defaultLengthSec: 60, gapMs: 800, backupPath: '', deviceName: '', driveClientId: '' };
+const DEFAULT_PREFS = { confirmSpend: true, takes: 1, phoneticNames: false, c2pa: false, folderHelper: false, musicModel: 'latest', ttsModel: 'eleven_multilingual_v2', defaultVoiceId: '', defaultLengthSec: 60, gapMs: 800, backupPath: '', deviceName: '' };
 const extOf = (mime, fileName) => (fileName?.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()) || (mime === 'audio/wav' ? 'wav' : mime === 'audio/mpeg' ? 'mp3' : 'mp3');
 
 export default function App() {
@@ -753,9 +753,10 @@ export default function App() {
   async function pushCatalog(map = syncMap, appliedAt = null) {
     const at = appliedAt ?? (await getSetting('driveAppliedAt', 0));
     const cat = buildCatalog(projects, groups, map, { device: prefs.deviceName || 'Desktop', appliedAt: at, publishName: pubDir?.name || '' });
-    await driveUploadJson(CATALOG_FILE, cat);
-    setCatalog(cat);
-    return cat;
+    let out = cat; // read-merge-write: other desktops' rows survive, and nothing is written if nothing changed
+    await driveSync(CATALOG_FILE, { load: () => cat, save: (doc) => { out = doc; }, merge: mergeCatalog });
+    setCatalog(out);
+    return out;
   }
   // Pull both files. On the desktop, a request set newer than what we last applied is applied now.
   async function pullCloud({ silent = false, apply = true } = {}) {
@@ -775,7 +776,7 @@ export default function App() {
   async function connectDrive({ silent = false } = {}) {
     setCloudBusy(t('Connecting…'));
     try {
-      await driveConnect(prefs, { silent });
+      await driveConnect({ silent });
       setDrive(true);
       await pullCloud({ silent });
       if (pubDir && projects.length) await pushCatalog(); // we're the master — publish the library
@@ -784,12 +785,21 @@ export default function App() {
     } catch (e) { setCloudBusy(''); if (!silent) showToast(t('Drive: {error}', { error: e.message || e })); }
   }
   function disconnectDrive() { driveDisconnect(); setDrive(false); setCatalog(null); setRequests(null); }
+  // Handle for the house two-device sync test (CoworkSyncHub/sync-check.mjs via ../sync-recipe.mjs):
+  // connect, tick one album on this "phone", and read the wishes back. Nothing it can do that the page can't.
+  useEffect(() => {
+    window.musicStudioSync = {
+      connect: () => connectDrive({ silent: true }),
+      want: (id) => saveCloudRequest(new Set([...(requests?.want || []), id])),
+      wants: async (id) => (await driveDownloadJson(REQUEST_FILE))?.want?.includes(id) || false,
+    };
+  });
   // Phone side: publish the full desired album set; the desktop applies it when it next runs.
   async function saveCloudRequest(wantIds) {
     setCloudBusy(t('Saving…'));
     try {
-      const req = buildRequests(wantIds, { from: prefs.deviceName || 'Phone' });
-      await driveUploadJson(REQUEST_FILE, req);
+      let req = buildRequests(wantIds, { from: prefs.deviceName || 'Phone', prev: requests, ids: (catalog?.albums || []).map((a) => a.id) });
+      await driveSync(REQUEST_FILE, { load: () => req, save: (doc) => { req = doc; }, merge: (a, b) => mergeRequests(a, b, mergeRecords) });
       setRequests(req);
       setCloudBusy('');
       if (pubDir) { await pullCloud({ silent: true }); showToast(t('☁ Request saved and applied')); }
@@ -1201,7 +1211,7 @@ export default function App() {
           onClose={() => setModal(null)} onVoices={setVoices}
           onSave={async (k, p) => { await setSetting('apiKey', k); await setSetting('prefs', p); setApiKey(k); setPrefs(p); setModal(null); if (k && !voices.length) listVoices(k).then(setVoices).catch(() => {}); if (k) listTtsModels(k).then((m) => m.length && setTtsModels(m)).catch(() => {}); }}
           onPickBackup={pickBackup} onClearBackup={dropBackup} onPickPublish={pickPublish} onClearPublish={dropPublish} onManageSync={() => setModal('sync')} onExportData={exportData} onImportData={importData}
-          driveOn={drive} driveEmail={driveProfile()?.email} drivePicture={driveProfile()?.picture} driveAvailable={!!driveClientId(prefs)} cloudBusy={cloudBusy}
+          driveOn={drive} driveEmail={driveProfile()?.email} drivePicture={driveProfile()?.picture} driveAvailable={cloudAvailable()} cloudBusy={cloudBusy}
           onConnectDrive={async () => { await setSetting('driveOn', true); connectDrive(); }}
           onDisconnectDrive={async () => { await setSetting('driveOn', false); disconnectDrive(); }}
           onPushCatalog={async () => { setCloudBusy(t('Pushing…')); try { const c = await pushCatalog(); showToast(t('☁ Published {count} albums to Drive', { count: c.albums.length })); } catch (e) { showToast(t('Push failed: {error}', { error: e.message || e })); } setCloudBusy(''); }} />

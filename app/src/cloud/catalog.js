@@ -1,8 +1,10 @@
-// Pure catalog logic for the Drive sync channel. Two files, ONE writer each — so there is never a
-// merge conflict to resolve:
-//   catalog  — the desktop master publishes what the library holds + what's currently on the device
-//   requests — the phone publishes the full set of album ids it WANTS on the device
-// The desktop applies a request set by publishing/removing in its local publish folder; the phone
+// Pure catalog logic for the cloud sync channel (appFont.cloud.syncDoc, house standard 30). Two files:
+//   catalog  — each desktop publishes what its library holds + what's on the phone; every album row
+//              carries the device it came from and each device owns only its own rows, so a second
+//              desktop never wipes the first one's albums (and a deletion needs no tombstone)
+//   requests — the phone's wishes, one record per album { id, want, updatedAt }: merged record by
+//              record, so two phones ticking different albums both count; the newest tick wins
+// The desktop applies the wanted set by publishing/removing in its local publish folder; the phone
 // sees the result on the next catalog it downloads.
 import { albumFolderPath } from '../album/skeleton.js';
 
@@ -33,17 +35,49 @@ function albumEntry(p, groups, syncMap) {
   };
 }
 
-export function buildCatalog(projects, groups, syncMap, { device = '', appliedAt = 0, publishName = '' } = {}, now = Date.now()) {
+const byPath = (a, b) => a.path.localeCompare(b.path);
+// updatedAt comes from the library itself (not the clock), so an unchanged library is an unchanged
+// document and syncDoc writes nothing.
+export function buildCatalog(projects, groups, syncMap, { device = '', appliedAt = 0, publishName = '' } = {}, now = null) {
+  const albums = (projects || []).map((p) => ({ ...albumEntry(p, groups || [], syncMap), device })).sort(byPath);
   return {
-    v: CATALOG_VERSION, updatedAt: now, device, publishName, appliedAt,
+    v: CATALOG_VERSION, updatedAt: now ?? Math.max(appliedAt || 0, ...albums.map((a) => a.updatedAt || 0)), device, publishName, appliedAt,
     groups: (groups || []).map((g) => ({ id: g.id, name: g.name, parentId: g.parentId || null })),
-    albums: (projects || []).map((p) => albumEntry(p, groups || [], syncMap)).sort((a, b) => a.path.localeCompare(b.path)),
+    albums,
   };
 }
 
-// Phone → desktop payload. `want` is the FULL desired set, so a lost message never half-applies.
-export function buildRequests(wantIds, { from = '' } = {}, now = Date.now()) {
-  return { v: CATALOG_VERSION, updatedAt: now, from, want: [...wantIds] };
+// This device's rows replace its old ones; other devices' rows are kept.
+// ponytail: devices are told apart by their name (Settings → Device name); two desktops both left as
+// "Desktop" still share rows. A random per-device id if that ever bites.
+export function mergeCatalog(local, remote) {
+  if (!local) return remote;
+  if (!Array.isArray(remote?.albums)) return local;
+  const theirs = remote.albums.filter((a) => a && (a.device ?? remote.device) !== local.device);
+  const gids = new Set(local.groups.map((g) => g.id));
+  return { ...local, groups: [...local.groups, ...(remote.groups || []).filter((g) => g && !gids.has(g.id))], albums: [...local.albums, ...theirs].sort(byPath) };
+}
+
+// Requests v1 was { updatedAt, want: [ids] }; v2 adds one record per album. `want` and `updatedAt`
+// stay as derived fields, so the desktop logic below reads both shapes.
+function reqItems(r) {
+  if (Array.isArray(r?.items)) return r.items.filter((i) => i && i.id != null);
+  return Array.isArray(r?.want) ? r.want.map((id) => ({ id, want: true, updatedAt: r.updatedAt || 0 })) : [];
+}
+function reqDoc(items, from) {
+  return { v: 2, from, updatedAt: Math.max(0, ...items.map((i) => i.updatedAt || 0)), want: items.filter((i) => i.want).map((i) => i.id), items };
+}
+// Phone → desktop: `wantIds` is the FULL desired set over `ids` (every album the phone can see); only
+// albums whose wish changed get a new time, so an untouched album never overrides another phone.
+export function buildRequests(wantIds, { from = '', prev = null, ids = [] } = {}, now = Date.now()) {
+  const want = new Set(wantIds), old = new Map(reqItems(prev).map((i) => [i.id, i]));
+  const all = new Set([...ids, ...old.keys(), ...want]);
+  return reqDoc([...all].map((id) => { const o = old.get(id), w = want.has(id); return o && !!o.want === w ? o : { id, want: w, updatedAt: now }; }), from);
+}
+// merge: appFont.cloud.mergeRecords (latest change per record wins).
+export function mergeRequests(local, remote, merge) {
+  if (!local) return remote; if (!remote) return local;
+  return reqDoc(merge(reqItems(local), reqItems(remote)), local.from || remote.from || '');
 }
 
 // Desktop: is there a request set we haven't applied yet? (undefined/absent file → nothing to do.)

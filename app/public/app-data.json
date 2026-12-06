@@ -1,5 +1,5 @@
 {
- "schema": 4,
+ "schema": 5,
  "localStorage": ["ms-*"],
  "indexedDB": ["MusicStudio"],
  "drive": ["musicstudio-catalog.json", "musicstudio-requests.json"],

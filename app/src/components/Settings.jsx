@@ -116,9 +116,6 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
       <label>{t('Device name — how this machine appears on your phone')}</label>
       <input value={p.deviceName || ''} onChange={(e) => set('deviceName', e.target.value)} placeholder={t('Desktop')} />
       <p className="note">{t('Publishes a')}{' '}<b>{t('text-only catalog')}</b>{' '}{t('(albums, descriptions, tracklists) to Drive\'s private app folder so your phone can browse this library and tick which albums it wants. The audio never goes through Drive\'s API — the desktop writes it to the publish folder and your Drive/AutoSync client carries it. Requests are applied the next time this desktop is running.')}</p>
-      {!driveAvailable && <p className="note" style={{ color: 'var(--warn)' }}>{t('Not enabled on this deployment — paste your own Google OAuth client ID below.')}</p>}
-      <label>{t('OAuth client ID (only needed on a fork / self-host)')}</label>
-      <input value={p.driveClientId || ''} onChange={(e) => set('driveClientId', e.target.value)} placeholder={t('…apps.googleusercontent.com')} spellCheck={false} />
 
       <div className="section">{t('App data backup')}</div>
       <div className="row">

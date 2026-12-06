@@ -224,7 +224,7 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
 
 // Drive catalog channel: desktop publishes the library; phone publishes a full desired set.
 {
-  const { buildCatalog, buildRequests, requestsPending, pendingChanges, initialWant } = await import('../cloud/catalog.js');
+  const { buildCatalog, buildRequests, requestsPending, pendingChanges, initialWant, mergeCatalog, mergeRequests } = await import('../cloud/catalog.js');
   const groups = [{ id: 'g1', name: 'Cycle 1', parentId: null }];
   const projects = [
     { id: 'a', title: 'Alpha', parentId: 'g1', description: 'brief A', updatedAt: 5, tracks: [{ title: 'One', clipId: 'c', durationMs: 1000, prompt: 'p1' }] },
@@ -254,6 +254,24 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   assert.deepEqual([...initialWant(cat, buildRequests(['b'], {}, 9))], ['b'], 'unapplied request wins');
   assert.deepEqual([...initialWant(cat, buildRequests(['b'], {}, 1))], ['a'], 'stale request → device state');
   assert.deepEqual([...initialWant(cat, null)], ['a']);
+
+  // Sync without overwrites (standard 30). Catalog: each device owns its rows.
+  assert.equal(buildCatalog(projects, groups, {}, { device: 'PC', appliedAt: 3 }).updatedAt, 5, 'catalog time comes from the library, not the clock');
+  const other = buildCatalog([{ id: 'z', title: 'Zed', updatedAt: 9, tracks: [] }], [{ id: 'g9', name: 'Lab' }], {}, { device: 'Laptop' });
+  const remote = { ...other, albums: [...other.albums, { ...cat.albums[0], id: 'gone' }] }; // 'gone': deleted on PC since
+  const mc = mergeCatalog(cat, remote);
+  assert.deepEqual(mc.albums.map((x) => x.id).sort(), ['a', 'b', 'z'], "another desktop's albums kept; this desktop's deleted album stays gone");
+  assert.deepEqual(mc.groups.map((g) => g.id), ['g1', 'g9']);
+  // Requests: one record per album; the newest change per album wins, so two phones both count.
+  const rec = (a, b) => { const m = new Map(); for (const r of [...b, ...a]) { const o = m.get(r.id); if (!o || r.updatedAt > o.updatedAt) m.set(r.id, r); } return [...m.values()]; };
+  const r0 = buildRequests(['a'], { ids: ['a', 'b'] }, 10);
+  const r1 = buildRequests(['a', 'b'], { prev: r0, ids: ['a', 'b'] }, 20);
+  assert.equal(r1.items.find((i) => i.id === 'a').updatedAt, 10, 'an untouched album keeps its old time');
+  const phone2 = buildRequests([], { prev: r0, ids: ['a', 'b'] }, 15); // unticked 'a' meanwhile
+  const mr = mergeRequests(r1, phone2, rec);
+  assert.deepEqual([mr.want.sort(), mr.updatedAt], [['b'], 20], "phone 1's tick of b and phone 2's untick of a both survive");
+  assert.deepEqual(mergeRequests({ updatedAt: 4, want: ['a'] }, null, rec).want, ['a'], 'v1 request file still reads');
+  assert.deepEqual(mergeRequests(buildRequests([], { prev: { updatedAt: 4, want: ['a'] } }, 8), { updatedAt: 4, want: ['a'] }, rec).want, [], 'v1 upgraded to records');
 }
 
 // Paste-prompts parser: numbered "Title — prompt" lines, headings + body, and plain blocks.

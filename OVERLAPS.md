@@ -1,0 +1,11 @@
+# Overlaps (house standard 27)
+
+Where MusicStudio and another app, or the hub, hold the same data, do the same job, or could feed
+each other. A register for the maker, not a to-do list: an entry is not permission to build.
+
+Reviewed: 2026-12-06
+
+- [idea] GuitarPicker + MusicStudio: synthesized backing bands and generated stems are the same need -> a MusicStudio stem as a GuitarPicker backing track, through a `shared-stems.json` index MusicStudio owns
+- [idea] classical-journey + MusicStudio: a listening history and a taste profile are kept separately -> one taste profile both read (MusicStudio already writes TASTE.md / taste.json per library)
+- [idea] Tachyread + MusicStudio: both can voice text with a TTS engine (MusicStudio's ElevenLabs dialog tracks, Tachyread's narration) -> one voice choice and one ElevenLabs key chosen once, as a font.js setting
+- [idea] MusicStudio + the hub: every app keeps its own API keys for paid services (ElevenLabs here) -> a hub-held key vault the apps read, so a key is entered once

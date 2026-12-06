@@ -11,5 +11,11 @@ t.n = (one, other, n, params) => { const h = host(); return h?.n ? h.n(one, othe
 // Numbers, dates and money in the reader's shared locale (font.js appFont.fmt / locale()).
 const loc = () => (typeof window !== 'undefined' && window.appFont?.locale?.()) || undefined;
 export const fmtNum = (n, max = 2) => { try { return new Intl.NumberFormat(loc(), { maximumFractionDigits: max }).format(n); } catch { return String(n); } };
-export const fmtDate = (d) => { try { return new Intl.DateTimeFormat(loc(), { dateStyle: 'medium' }).format(d instanceof Date ? d : new Date(d)); } catch { return ''; } };
-export const fmtDateTime = (d) => { try { return new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeStyle: 'short', hourCycle: window.appFont?.clock?.() === '12' ? 'h12' : 'h23' }).format(d instanceof Date ? d : new Date(d)); } catch { return ''; } };
+// Dates go through appFont.fmt (house standard 28: ISO 8601 unless the reader picked Regional).
+// Outside the browser (tests) a plain local ISO string.
+const asDate = (d) => (d instanceof Date ? d : new Date(d));
+const p2 = (n) => String(n).padStart(2, '0');
+const isoLocal = (x) => `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())} ${p2(x.getHours())}:${p2(x.getMinutes())}`;
+const fmt = () => (typeof window !== 'undefined' && window.appFont?.fmt) || null;
+export const fmtDate = (d) => { const x = asDate(d); if (isNaN(x)) return ''; try { return fmt()?.date ? fmt().date(x) : isoLocal(x).slice(0, 10); } catch { return ''; } };
+export const fmtDateTime = (d) => { const x = asDate(d); if (isNaN(x)) return ''; try { return fmt()?.dateTime ? fmt().dateTime(x) : isoLocal(x); } catch { return ''; } };

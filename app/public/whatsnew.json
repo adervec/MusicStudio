@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-12-06",
+  "items": [
+   "Generating from a plain prompt works again: ElevenLabs stopped accepting a seed there, so one is now only sent with a composition plan (Reuse seed applies to planned tracks).",
+   "Phone sync now uses the same Google sign-in as the other apps, and merges album by album, so a phone or second desktop that was offline can no longer overwrite newer choices.",
+   "Dates follow the shared date setting (year-month-day unless you picked Regional)."
+  ]
+ },
+ {
   "date": "2026-11-14",
   "items": [
    "Music Studio now speaks 17 languages: English plus French, Spanish, Portuguese, Italian, Croatian, German, Chinese, Ukrainian, Esperanto, Swahili, Hindi, Bengali, Indonesian, Urdu, Farsi and Arabic. Pick yours under the font choice in Settings; it applies to every app by this maker. The other languages are machine translated and unchecked.",
