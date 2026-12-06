@@ -455,10 +455,11 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   // Request bodies: prompt mode vs plan mode; v1 can't take a plan; seed + finetune pass through.
   const t = { prompt: ' arps ', lengthMs: 999999, lyrics: 'la la', instrumental: false };
   const b1 = M.composeBody(t, { model: 'music_v2_5', seed: 42, phonetic: true });
-  assert.deepEqual([b1.prompt, b1.music_length_ms, b1.lyrics_text, b1.seed, b1.use_phonetic_names, b1.composition_plan], ['arps', 600000, 'la la', 42, true, undefined]);
+  assert.deepEqual([b1.prompt, b1.music_length_ms, b1.lyrics_text, b1.seed, b1.use_phonetic_names, b1.composition_plan], ['arps', 600000, 'la la', undefined, true, undefined], 'no seed in prompt mode');
   assert.equal(M.composeBody({ ...t, instrumental: true }, { model: 'music_v2_5' }).lyrics_text, undefined, 'instrumental → no lyrics');
   const planned = { ...t, usePlan: true, plan: { chunks: [{ text: '[Intro]', duration_ms: 1000, positive_styles: ['synth', ''], ui: 'x' }] } };
-  const b2 = M.composeBody(planned, { model: 'music_v2_5', finetuneId: 'ft1', finetuneStrength: 5 });
+  const b2 = M.composeBody(planned, { model: 'music_v2_5', seed: 42, finetuneId: 'ft1', finetuneStrength: 5 });
+  assert.equal(b2.seed, 42, 'seed rides with a plan');
   assert.equal(b2.prompt, undefined); assert.equal(b2.composition_plan.chunks[0].duration_ms, 3000, 'chunk clamped to ≥3 s');
   assert.deepEqual(b2.composition_plan.chunks[0].positive_styles, ['synth']); assert.equal(b2.composition_plan.chunks[0].ui, undefined);
   assert.equal(b2.finetune_strength, 2);

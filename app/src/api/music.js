@@ -83,7 +83,8 @@ export function composeBody(tk, { model, seed, phonetic = false, c2pa = false, f
     body.music_length_ms = Math.max(3000, Math.min(600000, Math.round(tk.lengthMs || 60000)));
     if ((tk.lyrics || '').trim() && !tk.instrumental) body.lyrics_text = tk.lyrics.trim();
   }
-  if (Number.isInteger(seed)) body.seed = seed;
+  // ElevenLabs only accepts a seed alongside a composition plan ("seed not allowed with prompt").
+  if (usePlan && Number.isInteger(seed)) body.seed = seed;
   if (finetuneId) { body.finetune_id = finetuneId; body.finetune_strength = Math.max(0, Math.min(2, +finetuneStrength || 1)); }
   return body;
 }
