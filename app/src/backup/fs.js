@@ -105,15 +105,29 @@ async function copyDir(src, dest) {
 
 // Move/rename a folder from one path to another. Uses the native move() when available, else copies
 // recursively and removes the source. No-op if the source doesn't exist yet (nothing written there).
+// It never merges: a destination that already holds something is refused (two albums must not end
+// up in one folder). A name that differs only in case, on a disk that ignores case, IS the same
+// folder: it is left alone — copying a folder onto itself and then deleting "the source" would empty it.
 export async function moveDir(root, fromPath, toPath) {
   if (fromPath === toPath) return;
   let src; try { src = await dirByPath(root, fromPath); } catch { return; }
   const toParts = toPath.split('/').filter(Boolean);
   const newName = toParts.pop();
   let destParent = root; for (const p of toParts) destParent = await destParent.getDirectoryHandle(p, { create: true });
+  let dest = null; try { dest = await destParent.getDirectoryHandle(newName); } catch { /* the name is free */ }
+  if (dest) {
+    if (await dest.isSameEntry(src)) return;
+    if (!(await dest.keys().next()).done) throw new Error(t('a folder named “{name}” already exists there', { name: newName }));
+  }
   if (typeof src.move === 'function') { try { await src.move(destParent, newName); return; } catch { /* fall back to copy */ } }
-  const dest = await destParent.getDirectoryHandle(newName, { create: true });
-  await copyDir(src, dest);
+  const made = !dest;
+  try {
+    dest = dest || await destParent.getDirectoryHandle(newName, { create: true });
+    await copyDir(src, dest);
+  } catch (e) { // a half-made copy is taken away again; the source is untouched
+    if (made) await destParent.removeEntry(newName, { recursive: true }).catch(() => {});
+    throw e;
+  }
   const fromParts = fromPath.split('/').filter(Boolean); const srcName = fromParts.pop();
   let srcParent = root; for (const p of fromParts) srcParent = await srcParent.getDirectoryHandle(p);
   await srcParent.removeEntry(srcName, { recursive: true });

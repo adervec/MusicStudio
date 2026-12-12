@@ -241,7 +241,7 @@ export async function listFinetunes(apiKey) {
   for (let page = 0; page < 10; page++) {
     const r = await fetch(`${BASE}/music/finetunes?page_size=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { headers: hdr(apiKey, false) });
     if (!r.ok) throw await fail(r);
-    const j = await r.json(); out.push(...(j.finetunes || []));
+    const j = await r.json(); out.push(...(j.finetunes || []).map((f) => ({ ...f, id: f.id || f.finetune_id }))); // either spelling of the id
     if (!j.has_more || !j.next_cursor) break; cursor = j.next_cursor;
   }
   return out;

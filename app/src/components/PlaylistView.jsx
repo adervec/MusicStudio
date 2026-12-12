@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { usePlayer } from './usePlayer.js';
 import { fmtDuration } from '../state/pricing.js';
 import { resolvePlaylist, ruleLabel, DYNAMIC_FIELDS } from '../album/playlists.js';
+import TypeBadge, { typeLabel } from './TypeBadge.jsx';
 import { t } from '../i18n.js';
 
 // A static (curated) or dynamic (rule-based) playlist: play it (with shuffle/repeat), and edit it —
@@ -26,7 +27,7 @@ export default function PlaylistView({ playlist, projects, groups, onChange, onR
     <div>
       <div className="row" style={{ marginBottom: 8 }}>
         <h2 style={{ fontSize: 20 }}>▤ {playlist.name}</h2>
-        <span className="dim" style={{ fontSize: 12 }}>{playlist.kind === 'static' ? 'static' : t('dynamic · {ruleLabel}', { ruleLabel: ruleLabel(playlist, groups) })}</span>
+        <span className="dim" style={{ fontSize: 12 }}>{playlist.kind === 'static' ? t('static') : t('dynamic · {ruleLabel}', { ruleLabel: ruleLabel(playlist, groups) })}</span>
         <div className="grow" />
         <button className="mini" onClick={onRename}>{t('✎ Rename')}</button>
         <button className="mini danger" onClick={onDelete}>{t('🗑 Delete')}</button>
@@ -46,7 +47,7 @@ export default function PlaylistView({ playlist, projects, groups, onChange, onR
             {DYNAMIC_FIELDS.map((f) => <option key={f.field} value={f.field}>{f.label}</option>)}
           </select>
           {rule.field === 'group' && <select value={rule.value || ''} onChange={(e) => setRule({ ...rule, value: e.target.value })} style={{ width: 'auto' }}><option value="">{t('— pick —')}</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}
-          {rule.field === 'type' && <select value={rule.value || ''} onChange={(e) => setRule({ ...rule, value: e.target.value })} style={{ width: 'auto' }}><option value="">{t('— pick —')}</option>{['music', 'dialog', 'upload'].map((x) => <option key={x} value={x}>{x}</option>)}</select>}
+          {rule.field === 'type' && <select value={rule.value || ''} onChange={(e) => setRule({ ...rule, value: e.target.value })} style={{ width: 'auto' }}><option value="">{t('— pick —')}</option>{['music', 'dialog', 'upload', 'sfx'].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}</select>}
           {rule.field === 'rating' && <select value={rule.value || '4'} onChange={(e) => setRule({ ...rule, value: e.target.value })} style={{ width: 'auto' }}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{'★'.repeat(n)}</option>)}</select>}
           {(rule.field === 'genre' || rule.field === 'search') && <input value={rule.value || ''} onChange={(e) => setRule({ ...rule, value: e.target.value })} placeholder={t('text…')} style={{ maxWidth: 220 }} />}
         </div>
@@ -83,21 +84,22 @@ export default function PlaylistView({ playlist, projects, groups, onChange, onR
               <div key={i} className="row" style={{ padding: '4px 0', fontSize: 13, borderBottom: '1px solid var(--line)' }}>
                 <span className="dim" style={{ width: 22 }}>{i + 1}</span>
                 <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tk ? tk.title : <span style={{ color: 'var(--bad)' }}>{t('(missing)')}</span>}<span className="dim"> · {p?.title || '?'}</span></span>
-                {tk?.clipId && <button className="mini" onClick={() => player.play(tk, tracks)}>{player.playing === tk.id ? (player.paused ? '▶' : '⏸') : '▶'}</button>}
-                <button className="mini" onClick={() => moveItem(i, -1)} disabled={i === 0}>▲</button>
-                <button className="mini" onClick={() => moveItem(i, 1)} disabled={i === (playlist.items.length - 1)}>▼</button>
-                <button className="mini danger" onClick={() => removeItem(i)}>✕</button>
+                {tk?.clipId && <button className="mini" onClick={() => player.play(tk, tracks)} aria-label={player.playing === tk.id && !player.paused ? t('Pause') : t('Play')}>{player.playing === tk.id ? (player.paused ? '▶' : '⏸') : '▶'}</button>}
+                {tk && <button className="mini" onClick={() => onOpenAlbum(p.id, tk.id)} title={t('Show this track in its album')} aria-label={t('Show this track in its album')}>›</button>}
+                <button className="mini" onClick={() => moveItem(i, -1)} disabled={i === 0} title={t('Move up')} aria-label={t('Move up')}>▲</button>
+                <button className="mini" onClick={() => moveItem(i, 1)} disabled={i === (playlist.items.length - 1)} title={t('Move down')} aria-label={t('Move down')}>▼</button>
+                <button className="mini danger" onClick={() => removeItem(i)} title={t('Remove from this playlist')} aria-label={t('Remove from this playlist')}>✕</button>
               </div>
             );
           })
         : tracks.map((tk, i) => (
             <div key={tk.id + i} className="row" style={{ padding: '4px 0', fontSize: 13, borderBottom: '1px solid var(--line)' }}>
               <span className="dim" style={{ width: 22 }}>{i + 1}</span>
-              <span className={`badge ${tk.type}`}>{tk.type}</span>
+              <TypeBadge type={tk.type} />
               <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tk.title}<span className="dim"> · {tk._album}</span></span>
               <span className="dim" style={{ fontSize: 12 }}>{fmtDuration(tk.durationMs)}</span>
-              <button className="mini" onClick={() => player.play(tk, tracks)}>{player.playing === tk.id ? (player.paused ? '▶' : '⏸') : '▶'}</button>
-              <button className="mini" onClick={() => onOpenAlbum(tk._projectId)} title={t('Open album')}>›</button>
+              <button className="mini" onClick={() => player.play(tk, tracks)} aria-label={player.playing === tk.id && !player.paused ? t('Pause') : t('Play')}>{player.playing === tk.id ? (player.paused ? '▶' : '⏸') : '▶'}</button>
+              <button className="mini" onClick={() => onOpenAlbum(tk._projectId, tk.id)} title={t('Show this track in its album')} aria-label={t('Show this track in its album')}>›</button>
             </div>
           ))}
       {!tracks.length && playlist.kind === 'dynamic' && <p className="note">{t('No songs match this rule yet.')}</p>}

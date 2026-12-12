@@ -46,12 +46,14 @@ export async function saveProject(project, { keepTime = false } = {}) {
   await db.put('projects', rec);
   return rec;
 }
-export async function deleteProject(id) {
+// Deletes the album with its audio (tracks, their other takes, stems, the cover) and attachments.
+// `keep`: clip ids something else still uses (a copy made before copies got their own audio) — left alone.
+export async function deleteProject(id, keep = new Set()) {
   const db = await getDB();
   const p = await db.get('projects', id);
-  for (const tk of p?.tracks || []) for (const c of [tk.clipId, ...(tk.takes || []).map((k) => k.clipId)]) if (c) await db.delete('clips', c);
+  const clips = [p?.cover?.id, ...(p?.tracks || []).flatMap((tk) => [tk.clipId, ...(tk.takes || []).map((k) => k.clipId), ...(tk.stems || []).map((s) => s.clipId)])];
+  for (const c of clips) if (c && !keep.has(c)) await db.delete('clips', c);
   for (const a of p?.attachments || []) await db.delete('attachments', a.id);
-  if (p?.cover?.id) await db.delete('clips', p.cover.id);
   await db.delete('projects', id);
 }
 

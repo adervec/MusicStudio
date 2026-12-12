@@ -29,7 +29,7 @@ export default function FromSong({ apiKey, busy, onCreate, onClose }) {
   const styles = [...new Set(chunks.flatMap((c) => c.positive_styles || []))];
   const count = (o.recreate ? 1 : 0) + (o.siblings || 0) + (o.addOriginal ? 1 : 0);
   return (
-    <Dialog title={t('🎧 New tracks from an existing song')} onClose={onClose} width={680}
+    <Dialog title={t('🎧 New tracks from an existing song')} onClose={onClose} width={680} guard
       footer={<><button onClick={onClose}>{t('Cancel')}</button>
         <button className="primary" disabled={!an || !count || !!busy} onClick={() => onCreate({ file, analysis: an, lyrics, ...o })}>{busy || t.n('Add {n} track', 'Add {n} tracks', count)}</button></>}>
       <p className="note">{t('ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.')}</p>

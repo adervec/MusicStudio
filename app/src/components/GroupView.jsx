@@ -6,6 +6,8 @@ import AttachmentStrip from './AttachmentStrip.jsx';
 import { Stars, NotesPanel, hasNotes } from './Rating.jsx';
 import { groupRatings, albumRating } from '../album/taste.js';
 import { useState } from 'react';
+import TypeBadge from './TypeBadge.jsx';
+import { byName } from '../album/tree.js';
 import { t } from '../i18n.js';
 
 // Read-only overview of a group: every album under it (recursively) with its songs, and a Play-all
@@ -16,7 +18,7 @@ export default function GroupView({ group, groups, projects, onOpenAlbum, onCopy
   const player = usePlayer();
 
   const ids = descendantIds(group.id, groups);
-  const albums = projects.filter((p) => ids.has(p.parentId));
+  const albums = projects.filter((p) => ids.has(p.parentId)).sort((a, b) => byName(a.title, b.title)); // by name, as in the sidebar — not "last edited first"
   const allReady = albums.flatMap((a) => (a.tracks || []).filter((tk) => tk.clipId));
   const totalMs = allReady.reduce((s, tk) => s + (tk.durationMs || 0), 0);
   const gaps = albums.reduce((s, a) => s + (a.tracks || []).filter(isGap).length, 0);
@@ -40,17 +42,17 @@ export default function GroupView({ group, groups, projects, onOpenAlbum, onCopy
       {albums.map((a) => (
         <div key={a.id} className="track">
           <div className="track-head">
-            <span className="grow" style={{ fontWeight: 600, cursor: 'pointer' }} onClick={() => onOpenAlbum(a.id)} title={t('Open album')}>🎵 {a.title || t('Untitled')}</span>
+            <button className="link grow ell" style={{ fontWeight: 600, textAlign: 'start' }} onClick={() => onOpenAlbum(a.id)} title={t('Open album')}>🎵 {a.title || t('Untitled')}</button>
             {(() => { const r = albumRating(a); return r.eff ? <span className="dim" style={{ fontSize: 12 }} title={r.mine ? t('your rating') : t('from {n2} rated songs', { n2: r.n })}>{(Math.round(r.eff * 10) / 10)}★{r.mine ? '' : '*'}</span> : null; })()}
             <span className="dim" style={{ fontSize: 12 }}>{(a.tracks || []).filter((tk) => tk.clipId).length}/{(a.tracks || []).length}</span>
             <button className="mini" onClick={() => onOpenAlbum(a.id)}>{t('Open ›')}</button>
           </div>
           {(a.tracks || []).map((tk) => (
             <div key={tk.id} className="row" style={{ padding: '3px 0', fontSize: 13 }}>
-              <span className={`badge ${tk.type}`}>{tk.type}</span>
-              <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tk.title || '(untitled)'}</span>
+              <TypeBadge type={tk.type} />
+              <button className="link grow ell" style={{ textAlign: 'start' }} onClick={() => onOpenAlbum(a.id, tk.id)} title={t('Show this track in its album')}>{tk.title || t('(untitled)')}</button>
               {tk.clipId
-                ? <><span className="dim" style={{ fontSize: 12 }}>{fmtDuration(tk.durationMs)}</span><button className="mini" onClick={() => player.play(tk, allReady)}>{player.playing === tk.id ? (player.paused ? '▶' : '⏸') : '▶'}</button></>
+                ? <><span className="dim" style={{ fontSize: 12 }}>{fmtDuration(tk.durationMs)}</span><button className="mini" onClick={() => player.play(tk, allReady)} aria-label={player.playing === tk.id && !player.paused ? t('Pause') : t('Play')}>{player.playing === tk.id ? (player.paused ? '▶' : '⏸') : '▶'}</button></>
                 : <span className="dim" style={{ fontSize: 12, color: 'var(--warn)' }}>{t('gap')}</span>}
             </div>
           ))}

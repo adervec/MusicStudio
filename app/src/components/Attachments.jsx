@@ -27,7 +27,7 @@ export default function Attachments({ title = 'Album attachments', where = 'albu
   const toggle = (a) => setOpenId((x) => (x === a.id ? null : a.id));
 
   return (
-    <Dialog title={title} onClose={onClose} width={620} footer={<button className="primary" onClick={onClose}>{t('Done')}</button>}>
+    <Dialog title={title} onClose={onClose} width={620} guard={!!(name || text)} footer={<button className="primary" onClick={onClose}>{t('Done')}</button>}>
       <p className="note">{t('Liner notes, style guides, inspirations and references for this {where}. Each is saved to', { where: where })}{' '}<code>{`<${where}>/attachments/`}</code>{' '}{t('in your backup folder so an external Claude Code session can read it while building the skeleton.')}</p>
 
       <div className="section">{t('Add')}</div>
@@ -50,7 +50,7 @@ export default function Attachments({ title = 'Album attachments', where = 'albu
           <div className="track-head">
             <span>{icon(a)}</span>
             <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
-            <span className={`badge ${a.source === 'ai' ? 'dialog' : ''}`}>{a.source === 'ai' ? t('AI') : 'hand'}</span>
+            <span className={`badge${a.source === 'ai' ? ' ty-dialog' : ''}`}>{a.source === 'ai' ? t('AI') : t('hand')}</span>
             <span className="dim" style={{ fontSize: 11 }}>{fmtSize(a.size)}</span>
             <button className="mini" onClick={() => toggle(a)}>{openId === a.id ? t('Hide') : t('View')}</button>
             {a.kind !== 'note' && <button className="mini" onClick={() => onDownload(a)} title={t('Download')}>⤓</button>}

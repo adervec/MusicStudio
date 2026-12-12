@@ -54,7 +54,7 @@ export default function BuildAlbum({ groups, busy, onCreate, onClose }) {
   const counts = { both: rows.filter((r) => r.file && r.prompt).length, prompt: rows.filter((r) => !r.file && r.prompt).length, audio: rows.filter((r) => r.file && !r.prompt).length };
 
   return (
-    <Dialog title={t('🧩 Build album — {value}', { value: step === 1 ? t('1. Sources') : t('2. Pair & create') })} onClose={onClose} width={step === 1 ? 640 : 900}
+    <Dialog title={t('🧩 Build album — {value}', { value: step === 1 ? t('1. Sources') : t('2. Pair & create') })} onClose={onClose} width={step === 1 ? 640 : 900} guard
       footer={step === 1
         ? <><button onClick={onClose}>{t('Cancel')}</button><button className="primary" disabled={!prompts.length && !audio.length} onClick={next}>{t.n('Next: pair ({n} prompt, {count} audio) ›', 'Next: pair ({n} prompts, {count} audio) ›', prompts.length, { count: audio.length })}</button></>
         : <><button onClick={() => setStep(1)}>{t('‹ Back')}</button>

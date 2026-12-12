@@ -38,10 +38,14 @@ export function filterRows(rows, { q = '', group = '', type = '', status = '', f
     && words.every((w) => r.hay.includes(w)));
 }
 
+// One collator for every comparison: localeCompare with options builds a new one per call, which made
+// sorting a 2,000-track table take most of a second (and every keystroke in its search re-sorts).
+let coll = null;
+const textCmp = (a, b) => (coll ||= new Intl.Collator(undefined, { numeric: true })).compare(a, b);
 export function sortRows(rows, key, dir = 1) {
   return [...rows].sort((a, b) => {
     const x = a[key], y = b[key];
-    return dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true }));
+    return dir * (typeof x === 'number' && typeof y === 'number' ? x - y : textCmp(String(x), String(y)));
   });
 }
 
@@ -147,7 +151,7 @@ export function pairItems(prompts = [], files = []) {
     const url = (p.prompt || '').match(/https?:\/\/\S+/i)?.[0] || '';
     return { title: p.title || '', prompt: (p.prompt || '').replace(url, '').replace(/\s{2,}/g, ' ').replace(/^[\s—–:-]+|[\s—–:-]+$/g, ''), url, file: null };
   });
-  const left = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const left = [...files].sort((a, b) => textCmp(a.name, b.name));
   const take = (match) => {
     for (const r of rows) {
       const a = normTitle(r.title); if (r.file || !a) continue;

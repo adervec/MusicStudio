@@ -306,6 +306,9 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   assert.deepEqual(L.filterRows(rows, { status: 'gap' }).map((r) => r.id), ['t2']);
   assert.deepEqual(L.filterRows(rows, { fav: true }).map((r) => r.id), ['t1']);
   assert.deepEqual(L.sortRows(rows, 'ms', -1).map((r) => r.id), ['t1', 't3', 't2']);
+  const tx = [{ id: 'a', title: 'Track 10' }, { id: 'b', title: 'track 2' }, { id: 'c', title: 'Track 1' }];
+  assert.deepEqual(L.sortRows(tx, 'title').map((r) => r.id), ['c', 'b', 'a'], 'text sorts naturally (2 before 10), case aside');
+  assert.deepEqual(L.sortRows(tx, 'title', -1).map((r) => r.id), ['a', 'b', 'c'], 'and reverses');
   const s = L.libraryStats(rows);
   assert.deepEqual([s.albums, s.tracks, s.ready, s.gaps, s.ms, s.favs], [2, 3, 2, 1, 90000, 1]);
   assert.ok(Math.abs(s.gapCost - musicCost(120000)) < 1e-9, 'gap cost uses the planned length');
@@ -590,4 +593,59 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   assert.deepEqual(Object.keys(summarizeUsage([{ ts: late, kind: 'music', costUsd: 1 }]).byDay), ['2026-03-10'], 'spend is filed under the local day');
 }
 
-console.log('ok — wav/pricing/skeleton/path/import/edits/gaps/playlists/backup/paste/sync/catalog/library/markdown self-check passed');
+// Library tree: unique folder names, natural order, sidebar rows, reordering, routes, owned clips/files.
+{
+  const { folderKey, uniqueName, siblingNames, byName, treeRows, searchAlbums, moveItems, parseRoute, routeHash, trackClipIds, albumClipIds, trackOwnFiles, trackFiles, restoreItems } = await import('../album/tree.js');
+  // two items may never share a folder: compared the way Windows compares names
+  assert.equal(folderKey('New: Album.'), 'new album');
+  assert.equal(uniqueName('New album', []), 'New album');
+  assert.equal(uniqueName('New album', ['new ALBUM', 'New album 2']), 'New album 3', 'case-insensitive, skips taken numbers');
+  assert.equal(uniqueName('a/b', ['a b']), 'a/b 2', 'names that sanitize to the same folder collide');
+  assert.equal(uniqueName('  ', ['x'], 'Kept'), 'Kept', 'an empty name falls back');
+  assert.equal(uniqueName('Attachments', []), 'Attachments 2', 'a group keeps its own files in attachments/');
+  const long = 'x'.repeat(90);
+  const u = uniqueName(long, [long]);
+  assert.ok(u !== long && folderKey(u) !== folderKey(long), 'a long name still gets a distinct folder');
+  const gs = [{ id: 'g1', name: 'Night', parentId: null }, { id: 'g2', name: 'B-sides', parentId: 'g1' }, { id: 'g3', name: 'apples', parentId: null }];
+  const ps = [{ id: 'p1', title: 'Track 10', parentId: 'g1' }, { id: 'p2', title: 'track 2', parentId: 'g1' }, { id: 'p3', title: 'Solo', parentId: 'g2', artist: 'Ana', tracks: [{ id: 't1', title: 'Harbour' }, { id: 't2', title: 'harbour lights' }] }];
+  assert.deepEqual(siblingNames('g1', gs, ps, 'p2').sort(), ['B-sides', 'Track 10']);
+  assert.deepEqual(['b', 'A', 'a10', 'a2'].sort(byName), ['A', 'a2', 'a10', 'b']);
+  // closed groups hide their children; open ones list sub-groups, then albums, by name
+  assert.deepEqual(treeRows(gs, ps, new Set()).map((r) => r.id), ['g3', 'g1']);
+  assert.deepEqual(treeRows(gs, ps, new Set(['g1', 'g2'])).map((r) => `${r.id}:${r.depth}`), ['g3:0', 'g1:0', 'g2:1', 'p3:2', 'p2:1', 'p1:1']);
+  assert.deepEqual(treeRows(gs, ps, new Set(['g1']), (p) => p.id !== 'p2').map((r) => r.id), ['g3', 'g1', 'g2', 'p1']);
+  assert.deepEqual(treeRows([{ id: 'x', name: 'Lost', parentId: 'gone' }], [], new Set()).map((r) => r.id), ['x'], 'a group with a missing parent still shows');
+  assert.deepEqual([...searchAlbums(ps, 'harb')], [['p3', 2]]);
+  assert.deepEqual([...searchAlbums(ps, 'ana')], [['p3', 0]]);
+  assert.equal(searchAlbums(ps, '  ').size, 0);
+  // reordering
+  const L = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id })), order = (x) => x.map((y) => y.id).join('');
+  assert.equal(order(moveItems(L, ['d'], 'b')), 'adbce');
+  assert.equal(order(moveItems(L, ['a', 'c'], null)), 'bdeac', 'a selection moves together, in its own order');
+  assert.equal(order(moveItems(L, ['b', 'c'], 'c')), 'abcde', 'dropping a selection on itself changes nothing');
+  assert.equal(order(moveItems(L, ['b'], 'zzz')), 'acdeb', 'an unknown target means the end');
+  // routes
+  assert.deepEqual(parseRoute('#/album/p_1'), { view: 'album', id: 'p_1' });
+  assert.deepEqual(parseRoute('#/library'), { view: 'library', id: null });
+  for (const bad of ['', '#', '#/album', '#/album/', '#/library/x', '#/nope/1', '#/album/%E0%A4%A', '#access_token=abc']) assert.equal(parseRoute(bad).view, 'home', 'not a route: ' + bad);
+  assert.equal(parseRoute(routeHash('group', 'g 1/x')).id, 'g 1/x', 'ids survive the round trip');
+  assert.equal(routeHash('home'), '#/');
+  // what deleting a track may take with it
+  const tk = { clipId: 'clip_abc12345', backupFile: 'Song_12345.mp3', takes: [{ clipId: 'clip_zzz99999', backupFile: 'Song_99999.mp3' }, { clipId: 'clip_q', backupFile: 'my own file.wav' }], stems: [{ clipId: 'clip_s1', file: 'stems/Song_12345/vocals.mp3' }] };
+  assert.deepEqual(trackClipIds(tk), ['clip_abc12345', 'clip_zzz99999', 'clip_q', 'clip_s1']);
+  assert.deepEqual(albumClipIds({ cover: { id: 'cover_1' }, tracks: [tk] }).length, 5);
+  assert.deepEqual(trackOwnFiles(tk), ['Song_12345.mp3', 'Song_12345.lrc', 'Song_99999.mp3', 'Song_99999.lrc', 'stems/Song_12345/vocals.mp3'], 'only files the app wrote');
+  assert.deepEqual(trackOwnFiles({ clipId: 'clip_1', backupFile: 'field recording.wav' }), [], 'a hand-placed file is never deleted');
+  // a track linked to another track's file keeps that file when the other is deleted
+  const linked = { clipId: 'clip_new99', backupFile: 'Song_12345.mp3' };
+  assert.ok(trackFiles(linked).includes('Song_12345.mp3') && !trackOwnFiles(linked).length, 'a linked file is referenced but not owned');
+  assert.deepEqual(trackFiles({ importFile: 'old take.wav', stems: [{ file: 'stems/x/drums.wav' }] }), ['old take.wav', 'old take.lrc', 'stems/x/drums.wav']);
+  // undo of a delete
+  const L4 = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], ORD = ['a', 'b', 'c', 'd'], idsOf = (l) => l.map((x) => x.id).join('');
+  assert.equal(idsOf(restoreItems([L4[0], L4[3]], [L4[1], L4[2]], ORD)), 'abcd', 'deleted items return to their places');
+  assert.equal(idsOf(restoreItems([L4[3], { id: 'n' }], [L4[0], L4[2]], ORD)), 'acdn', 'the first one returns to the top, the next follows it');
+  assert.equal(idsOf(restoreItems([L4[3], L4[0]], [L4[1]], ORD)), 'dab', 'after a reorder it follows its old neighbour');
+  assert.equal(restoreItems(L4, [L4[1]], ORD).length, 4, 'an item that is already back is not doubled');
+}
+
+console.log('ok — wav/pricing/skeleton/path/import/edits/gaps/playlists/backup/paste/sync/catalog/library/markdown/tree self-check passed');

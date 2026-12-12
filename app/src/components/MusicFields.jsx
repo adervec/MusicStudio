@@ -5,6 +5,8 @@ import { draftPlan } from '../api/music.js';
 import { chooseTake } from '../album/takes.js';
 import { fmtDuration } from '../state/pricing.js';
 import { t, fmtNum, fmtDate } from '../i18n.js';
+import { ask, toast } from '../ui.jsx';
+import NumInput from './NumInput.jsx';
 
 const STYLE_PRESETS = [
   'lo-fi hip-hop, mellow piano, vinyl crackle, 80 BPM', 'cinematic orchestral, epic, building strings',
@@ -30,10 +32,10 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
   const takes = tk.takes || [];
 
   async function draft() {
-    if (!apiKey) return alert(t('Set your ElevenLabs API key in Settings first.'));
+    if (!apiKey) return toast(t('Set your ElevenLabs API key in Settings first.'), 'error');
     setBusy(t('Drafting plan…'));
     try { const plan = await draftPlan({ prompt: [tk.prompt, tk.lyrics && `Lyrics:\n${tk.lyrics}`].filter(Boolean).join('\n\n') || tk.title, lengthMs: tk.lengthMs, model, source: tk.usePlan ? tk.plan : null }, apiKey); if (plan) patch({ plan, usePlan: true }); }
-    catch (e) { alert(t('Draft failed: {error}', { error: e.message || e })); }
+    catch (e) { toast(t('Draft failed: {error}', { error: e.message || e }), 'error'); }
     setBusy('');
   }
   const asTrack = (k) => ({ ...k, id: k.id, title: `${tk.title || 'Track'} · take`, gain: tk.gain });
@@ -68,7 +70,7 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
         </>}
 
       <div className="row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
-        {!tk.usePlan && <div><label>{t('Length (sec)')}</label><input type="number" min="3" max="600" value={Math.round((tk.lengthMs || 60000) / 1000)} onChange={(e) => patch({ lengthMs: Math.max(3000, Math.min(600000, +e.target.value * 1000)) })} style={{ width: 90 }} /></div>}
+        {!tk.usePlan && <div><label>{t('Length (sec)')}</label><NumInput min={3} max={600} value={Math.round((tk.lengthMs || 60000) / 1000)} onChange={(v) => patch({ lengthMs: Math.round(v * 1000) })} style={{ width: 90 }} /></div>}
         <div className="grow"><label>{t('Model')}</label><select value={tk.modelPinned ? model : 'latest'} onChange={(e) => patch(e.target.value === 'latest' ? { model: LATEST_MUSIC_MODEL, modelPinned: false } : { model: e.target.value, modelPinned: true })} title={t('Latest follows ElevenLabs\' newest model automatically; pin one only to keep a specific model')}>
           <option value="latest">{t('Latest — {value} (recommended)', { value: MUSIC_MODELS[0].label.split(' — ')[0] })}</option>
           {MUSIC_MODELS.map((m) => <option key={m.id} value={m.id}>{t('📌 Pin: {label}', { label: m.label })}</option>)}
@@ -115,7 +117,7 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
       )}
       {showTakes && takes.length > 0 && (
         <div className="takes">
-          {[{ ...tk, id: tk.repId || 'current', current: true, note: tk.takeNote, meta: tk.genMeta }, ...takes].map((k) => (
+          {[{ ...tk, id: tk.repId || 'cur_' + tk.id, current: true, note: tk.takeNote, meta: tk.genMeta }, ...takes].map((k) => (
             <div key={k.id} className={`take-row${k.current ? ' now' : ''}`}>
               <button className="mini" onClick={() => player.play(asTrack(k), [asTrack(k)])}>{player.playing === k.id && !player.paused ? '⏸' : '▶'}</button>
               {k.qc && <span className="badge" style={{ color: QC_COLOR[k.qc.grade], borderColor: QC_COLOR[k.qc.grade] }} title={qcTitle(k.qc)}>{k.qc.grade}</span>}
@@ -127,7 +129,7 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
                   <button className="mini danger" onClick={() => onDeleteTakes(tk, [k.id])} title={t('Delete this take and its file')}>🗑</button></>}
             </div>
           ))}
-          <div className="row" style={{ marginTop: 4 }}><button className="mini danger" onClick={() => { if (confirm(t('Delete the {count} other take(s) and their files? The one in use stays.', { count: takes.length }))) onDeleteTakes(tk, takes.map((k) => k.id)); }}>{t('Keep only the take in use')}</button></div>
+          <div className="row" style={{ marginTop: 4 }}><button className="mini danger" onClick={async () => { if (await ask.confirm(t('Delete the {count} other take(s) and their files? The one in use stays.', { count: takes.length }), { ok: t('Delete'), danger: true })) onDeleteTakes(tk, takes.map((k) => k.id)); }}>{t('Keep only the take in use')}</button></div>
         </div>
       )}
     </>

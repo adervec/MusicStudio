@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { planMs, chunkMs } from '../api/music.js';
 import { fmtDuration } from '../state/pricing.js';
 import { t } from '../i18n.js';
+import NumInput from './NumInput.jsx';
 
 // i18n-keys: low | medium | high | xhigh | default
 // Comma-separated style tags, committed on blur so typing commas works.
@@ -29,7 +30,7 @@ export default function PlanEditor({ plan, onChange, respect = true, onRespect }
             {c.song_id
               ? <span className="grow dim" style={{ fontSize: 12 }}>{t('♻ Keep existing audio {duration}–{duration2}', { duration: fmtDuration(c.range.start_ms), duration2: fmtDuration(c.range.end_ms) })}{' '}<span title={c.song_id}>{t('(stored song)')}</span></span>
               : <><span className="grow" />
-                <label style={{ margin: 0, fontSize: 11 }}>{t('sec')}{' '}<input type="number" min="3" max="120" value={Math.round((c.duration_ms || 0) / 1000)} onChange={(e) => set(i, { duration_ms: Math.max(3000, Math.min(120000, +e.target.value * 1000)) })} style={{ width: 64 }} /></label>
+                <label style={{ margin: 0, fontSize: 11 }}>{t('sec')}{' '}<NumInput min={3} max={120} value={Math.round((c.duration_ms || 0) / 1000)} onChange={(v) => set(i, { duration_ms: Math.round(v * 1000) })} style={{ width: 64 }} /></label>
                 <select value={c.context_adherence || 'high'} onChange={(e) => set(i, { context_adherence: e.target.value })} style={{ width: 'auto', fontSize: 11 }} title={t('How closely this part follows the parts around it')}>
                   <option value="high">{t('follow context: high')}</option><option value="medium">{t('medium')}</option><option value="low">{t('low (freer)')}</option>
                 </select></>}

@@ -41,7 +41,7 @@ Two folders, two different jobs:
 | **Backup folder** | everything: `album.json`, attachments, every generated clip | the master library + the agent hand-off surface |
 | **Publish folder** | only the albums you pick, as numbered tagged tracks + `.m3u` | point it at a synced drive (Google Drive, Dropbox, …) and your phone plays it |
 
-**📱 Sync** lists every album with a checkbox: tick what belongs on the device, and Apply reconciles
+**Sync to device** (More ▾) lists every album with a checkbox: tick what belongs on the device, and Apply reconciles
 the publish folder — publishing what's missing or stale and removing what you unticked. Folders
 without an `.m3u` are never touched, so anything else in that drive is safe.
 

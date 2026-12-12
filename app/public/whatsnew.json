@@ -1,5 +1,19 @@
 [
  {
+  "date": "2026-12-12",
+  "items": [
+   "A tidier desktop. The album list on the left shows every name in full, sorted like the folders on disk; right-click (or ⋯) to rename, move, duplicate or delete, drag an album or group onto another group to move it, and press F2 to rename in place.",
+   "Tracks are compact rows: click one to open it, tick several (Shift+click for a range) to play, queue, generate or delete them together, and drag ⠿ to reorder. Deleting a track can be undone for a few seconds; only then are its audio and files removed.",
+   "Back and Forward work, a reload keeps the album you had open, and the app reopens where you left off. The start screen lists the albums you edited last. Press ? for every keyboard shortcut and / to search.",
+   "Renaming or moving an album or group now moves its folder on disk as well, two albums in one group can no longer share a name (and a folder), and a duplicated album gets its own copy of the audio, so deleting one never takes the other's songs.",
+   "With several takes per Generate, each finished take is kept even if a later one fails. Retry in the queue keeps what kind of job it was, the spend confirmation always comes to the front, and the app asks before you close it while songs are being made.",
+   "The player has a volume control, answers your keyboard's media keys, and its song title takes you to that track. Space and the arrow keys only drive the player when you are not on a button or in a field.",
+   "Questions and messages now appear inside the app instead of browser pop-ups, and a window you typed in asks before throwing that away. Drop audio files anywhere on the page to add them to the open album.",
+   "The Library is quicker on big collections, shows 200 tracks at a time, remembers your filters and sort, lets you favourite from the table, and its CSV opens with accents intact in spreadsheets.",
+   "Reorganize, Import from folder, Sync to device and Watch the folder now sit under More ▾ in the top bar. While watching is on, each album's album.json follows your edits by itself (never over a file someone else just changed)."
+  ]
+ },
+ {
   "date": "2026-12-11",
   "items": [
    "The player no longer plays one song under another's title: switching songs quickly stops the old one at once, and a track that was regenerated or given another take after you queued it plays its current audio."

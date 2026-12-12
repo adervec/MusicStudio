@@ -1,4 +1,4 @@
-import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { uid, listProjects, getProject, saveProject, deleteProject, listGroups, saveGroup, deleteGroup, listPlaylists, savePlaylist, deletePlaylist, putAttachment, getAttachment, deleteAttachment, getClip, putClip, deleteClip, getSetting, setSetting, getBackupDir, setBackupDir, clearBackupDir, getPublishDir, setPublishDir, clearPublishDir, exportAllData, importAllData } from './state/db.js';
 import { listVoices, listTtsModels, TTS_MODELS, newTrackModel, getSubscription, tts, musicModelFor } from './api/elevenlabs.js';
 import GenQueue from './components/GenQueue.jsx';
@@ -17,7 +17,7 @@ import { planSync } from './backup/sync.js';
 import { sanitizeFilename, clipDurationMs } from './audio/wav.js';
 import { applyTheme } from './state/themes.js';
 import { poolColor, poolTitle } from './state/pricing.js';
-import { buildAlbumJson, rootAgentMarkdown, mergeSkeleton, albumFolderPath, groupFolderPath, planImport, planRefresh, trackKey } from './album/skeleton.js';
+import { buildAlbumJson, rootAgentMarkdown, mergeSkeleton, albumFolderPath, groupFolderPath, planImport, planRefresh, trackKey, isGap } from './album/skeleton.js';
 import Editor from './components/Editor.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Settings from './components/Settings.jsx';
@@ -32,13 +32,19 @@ import PlaylistView from './components/PlaylistView.jsx';
 import BuildAlbum from './components/BuildAlbum.jsx';
 import Reorganize from './components/Reorganize.jsx';
 import Library from './components/Library.jsx';
-import { ensureGroupPath, pairItems } from './album/library.js';
+import { ensureGroupPath, pairItems, descendantIds } from './album/library.js';
 import DeviceSync from './components/DeviceSync.jsx';
 import CloudLibrary from './components/CloudLibrary.jsx';
 import { driveConnect, driveDisconnect, driveProfile, driveDownloadJson, driveStat, driveSync, mergeRecords, cloudAvailable, CATALOG_FILE, REQUEST_FILE } from './cloud/drive.js';
 import { buildCatalog, buildRequests, requestsPending, mergeCatalog, mergeRequests } from './cloud/catalog.js';
-import { t } from './i18n.js';
+import { t, fmtDateTime } from './i18n.js';
+import { ask, toast, openMenu, UiHost } from './ui.jsx';
+import Dialog from './components/Dialog.jsx';
+import { uniqueName, siblingNames, parseRoute, routeHash, trackClipIds, albumClipIds, trackOwnFiles, trackFiles, restoreItems } from './album/tree.js';
 
+// Same JSON, whatever the spacing? (album.json as we wrote it vs. as it now is on disk)
+const sameJson = (a, b) => { try { return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)); } catch { return false; } };
+const APP_TITLE = typeof document !== 'undefined' ? document.title : 'Music Studio';
 const DEFAULT_PREFS = { confirmSpend: true, takes: 1, phoneticNames: false, c2pa: false, folderHelper: false, musicModel: 'latest', ttsModel: 'eleven_multilingual_v2', defaultVoiceId: '', defaultLengthSec: 60, gapMs: 800, backupPath: '', deviceName: '' };
 const extOf = (mime, fileName) => (fileName?.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()) || (mime === 'audio/wav' ? 'wav' : mime === 'audio/mpeg' ? 'mp3' : 'mp3');
 
@@ -66,11 +72,11 @@ export default function App() {
   }, [finetunes, loadFinetunes]);
   async function makeFinetune({ name, genre, source }) {
     const pool = projects.flatMap((p) => (p.tracks || []).filter((tk) => tk.clipId && (source === 'rated4' ? (tk.rating || 0) >= 4 : source === 'fav' ? tk.fav : p.id === source)));
-    if (!pool.length) return showToast(t('No songs with audio match that choice'));
+    if (!pool.length) return toast(t('No songs with audio match that choice'));
     const files = [];
     for (const tk of pool.slice(0, 50)) { const b = await getClip(tk.clipId); if (b) files.push({ blob: b, name: tk.backupFile || `${sanitizeFilename(tk.title || 'track')}.mp3` }); }
-    try { await createFinetune({ name: name.trim(), genre: genre.trim(), files, model: musicModelFor({}) }, apiKey); showToast(t('🎓 Finetune “{name}” started with {count} songs', { name: name, count: files.length })); loadFinetunes(); }
-    catch (e) { showToast(t('Finetune failed: {error}', { error: e.message || e })); }
+    try { await createFinetune({ name: name.trim(), genre: genre.trim(), files, model: musicModelFor({}) }, apiKey); toast(t('🎓 Finetune “{name}” started with {count} songs', { name: name, count: files.length })); loadFinetunes(); }
+    catch (e) { toast(t('Finetune failed: {error}', { error: e.message || e }), 'error'); }
   }
   useEffect(() => {
     if (!apiKey) { setCredits(null); return; }
@@ -98,20 +104,29 @@ export default function App() {
   useEffect(() => { const open = () => setModal('settings'); document.addEventListener('app-account-click', open); return () => document.removeEventListener('app-account-click', open); }, []); // 'settings' | 'dashboard' | 'export' | 'metadata' | 'attachments' | 'cowork'
   const [sidebarW, setSidebarW] = useState(240);
   const [watch, setWatch] = useState(true);        // auto-reload album.json on external edits
-  const [justSynced, setJustSynced] = useState(false);
-  const [toast, setToast] = useState('');
-  const toastTimer = useRef(null);
+  const [allOpen, setAllOpen] = useState(false);    // editor: every track shown in full (remembered)
+  const [edNav, setEdNav] = useState(null);         // { id, track, rename } — what the editor shows first after a navigation
   const [ignored, setIgnored] = useState([]);       // root folder names to skip when discovering albums
-  const lastJsonRef = useRef(null);                 // album.json text WE last wrote/loaded (self-write guard)
-  const syncTimer = useRef(null);
+  // album.json bookkeeping, per album: the text the app last wrote or took in (a file still equal to it
+  // was changed by no one else), the last few texts the app wrote itself (so its own write is never
+  // taken for an outside edit, even while a newer one is still landing), and how many folder moves are
+  // under way (nothing is written into a folder that is moving).
+  const known = useRef(new Map()), ownWrites = useRef([]), moving = useRef(0);
+  const isOurs = (text) => ownWrites.current.some((x) => sameJson(x, text));
+  const noteWrite = (id, text) => { known.current.set(id, text); ownWrites.current = [...ownWrites.current.slice(-11), text]; };
   const importRef = useRef(null);                   // latest importFromFolder, for the periodic scan
 
-  const groupsRef = useRef([]);
-  const refreshProjects = useCallback(() => listProjects().then(setProjects), []);
-  const refreshGroups = useCallback(() => listGroups().then(setGroups), []);
+  // The lists are state (for rendering) and refs (for code that runs between renders and must see
+  // the newest list); the two are always set together.
+  const groupsRef = useRef([]), projectsRef = useRef([]);
+  const setProjectsNow = useCallback((list) => { projectsRef.current = list; setProjects(list); }, []);
+  const setGroupsNow = useCallback((list) => { groupsRef.current = list; setGroups(list); }, []);
+  const refreshProjects = useCallback(() => listProjects().then(setProjectsNow), [setProjectsNow]);
+  const refreshGroups = useCallback(() => listGroups().then(setGroupsNow), [setGroupsNow]);
+  // One album changed: swap it into the list in memory — no reload of the whole library.
+  const putLocal = useCallback((p) => setProjectsNow(projectsRef.current.some((x) => x.id === p.id) ? projectsRef.current.map((x) => (x.id === p.id ? p : x)) : [p, ...projectsRef.current]), [setProjectsNow]);
   const refreshPlaylists = useCallback(() => listPlaylists().then(setPlaylists), []);
   useEffect(() => { activeRef.current = active; }, [active]);
-  useEffect(() => { groupsRef.current = groups; }, [groups]);
 
   // The on-disk path mirrors the group tree (see albumFolderPath); reads the live groups via ref.
   const albumPath = useCallback((p) => albumFolderPath(p, groupsRef.current), []);
@@ -128,8 +143,11 @@ export default function App() {
   }
 
   // Every album must live in a group: move any orphan (legacy or discovered at the folder root) into
-  // an "Ungrouped" group, on disk too. Reads the DB directly (called after loads/imports).
-  async function ensureGrouped(dh) {
+  // an "Ungrouped" group, on disk too. Reads the DB directly (called after loads/imports). One run at
+  // a time — two overlapping runs would each make their own "Ungrouped".
+  const grouping = useRef(Promise.resolve());
+  function ensureGrouped(dh) { const run = grouping.current.then(() => groupOrphans(dh)); grouping.current = run.catch(() => {}); return run; }
+  async function groupOrphans(dh) {
     const d = dh || dir;
     const [gs, ps] = await Promise.all([listGroups(), listProjects()]);
     const orphans = ps.filter((p) => !p.parentId);
@@ -137,17 +155,23 @@ export default function App() {
     const all = [...gs];
     let g = gs.find((x) => !x.parentId && x.name === 'Ungrouped');
     if (!g) { g = { id: uid('g_'), name: 'Ungrouped', parentId: null }; await saveGroup(g); all.push(g); if (d) { try { if (await ensureWritable(d)) await ensureDir(d, groupFolderPath(g, all)); } catch { /* */ } } }
+    const taken = siblingNames(g.id, all, ps);
     for (const p of orphans) {
-      const next = { ...p, parentId: g.id };
+      const title = uniqueName(p.title, taken, 'Album'); taken.push(title); // never two albums in one folder
+      const next = { ...p, parentId: g.id, title };
       await saveProject(next);
-      if (d) { try { if (await ensureWritable(d)) await moveDir(d, albumFolderPath(p, gs), albumFolderPath(next, all)); } catch { /* */ } }
+      if (d) { moving.current++; try { if (await ensureWritable(d)) await moveDir(d, albumFolderPath(p, gs), albumFolderPath(next, all)); } catch { /* */ } finally { moving.current--; } }
     }
   }
 
+  const booted = useRef(false), ready = useRef(false), routeRef = useRef(null);
   useEffect(() => {
+    if (booted.current) return; booted.current = true; // dev StrictMode runs effects twice: a second boot would import and group everything again
     (async () => {
       const [gs, ps] = await Promise.all([listGroups(), listProjects()]);
-      setGroups(gs); setProjects(ps); refreshPlaylists();
+      setGroupsNow(gs); setProjectsNow(ps); refreshPlaylists();
+      setExpanded(new Set(await getSetting('sidebarExpanded', [])));
+      setAllOpen(!!(await getSetting('editorAllOpen', false)));
       const k = await getSetting('apiKey', '');
       setApiKey(k);
       const savedPrefs = { ...DEFAULT_PREFS, ...(await getSetting('prefs', {})) };
@@ -170,6 +194,11 @@ export default function App() {
         if ((p.tracks || []).some((tk) => tk.status === 'queued' || tk.status === 'gen')) await saveProject({ ...p, tracks: p.tracks.map((tk) => (tk.status === 'queued' || tk.status === 'gen' ? { ...tk, status: tk.clipId ? 'ready' : 'idle' } : tk)) }, { keepTime: true });
       }
       await refreshGroups(); await refreshProjects();
+      // Back where you were: the place in the address bar, else the one open last time.
+      ready.current = true;
+      const here = parseRoute(location.hash), last = here.view === 'home' ? parseRoute(await getSetting('lastRoute', '')) : here;
+      if (here.view === 'home' && last.view !== 'home') history.replaceState(null, '', routeHash(last.view, last.id));
+      routeRef.current?.(last, true);
       // Reconnect the Drive channel silently (an existing grant only — never a popup on boot).
       if (await getSetting('driveOn', false)) driveRef.current?.({ silent: true });
     })();
@@ -196,19 +225,24 @@ export default function App() {
     return () => { stop = true; clearInterval(iv); };
   }, [drive, pubDir]);
 
+  // Change the open album: at once in memory (the editor and every list re-render from it) and as ONE
+  // write to the database — not a reload of the whole library on every keystroke.
   const updateProject = useCallback((fn) => {
-    const next = fn(activeRef.current);
-    activeRef.current = next;
-    setActive(next);
-    saveProject(next).then(refreshProjects);
-  }, [refreshProjects]);
+    const cur = activeRef.current; if (!cur) return;
+    const next = { ...fn(cur), updatedAt: Date.now() };
+    activeRef.current = next; setActive(next); putLocal(next);
+    saveProject(next, { keepTime: true }).catch((e) => toast(t('Could not save the album: {error}', { error: e.message || e }), 'error'));
+  }, [putLocal]);
+  useEffect(() => { if (ready.current) setSetting('sidebarExpanded', [...expanded]).catch(() => {}); }, [expanded]);
 
   // Mirror a newly created clip to the backup folder; returns the written filename (or null).
-  const backupClip = useCallback(async (track, blob) => {
+  // `albumId` pins the album (by default the open one): a copy made while you switch albums lands in its own.
+  const backupClip = useCallback(async (track, blob, albumId) => {
     if (!dir) return null;
     try {
       if (!(await ensureWritable(dir))) return null;
-      const p = activeRef.current;
+      const p = !albumId || activeRef.current?.id === albumId ? activeRef.current : projectsRef.current.find((x) => x.id === albumId);
+      if (!p) return null;
       const name = `${sanitizeFilename(track.title)}_${(track.clipId || track.id).slice(-5)}.${extOf(blob.type, track.fileName)}`;
       await writeToDir(dir, `${albumPath(p)}/${name}`, blob);
       return name;
@@ -223,8 +257,8 @@ export default function App() {
     try {
       if (!(await ensureWritable(d))) return;
       const jsonText = JSON.stringify(buildAlbumJson(p), null, 2);
+      noteWrite(p.id, jsonText); // ours, before it lands: the watcher never takes it for an outside edit
       await writeToDir(d, `${albumPath(p)}/album.json`, new Blob([jsonText], { type: 'application/json' }));
-      if (p.id === activeRef.current?.id) lastJsonRef.current = jsonText; // so the watcher doesn't treat our own write as an external change
       await writeToDir(d, `AGENT.md`, new Blob([rootAgentMarkdown()], { type: 'text/markdown' })); // one general file at the root
     } catch { /* best-effort */ }
   }, [dir, albumPath]);
@@ -286,8 +320,8 @@ export default function App() {
       const final = { ...backfilled, tracks: [...linked, ...newTracks] };
       updateProject(() => final);
       writeSkeleton(final);
-      showToast(t.n('🔎 Scan: {recovered} recovered, {size} linked by title, {n} new file', '🔎 Scan: {recovered} recovered, {size} linked by title, {n} new files', newTracks.length, { recovered: recovered, size: matched.size }));
-    } catch (e) { showToast(t('Scan failed: {error}', { error: e.message || e })); }
+      toast(t.n('🔎 Scan: {recovered} recovered, {size} linked by title, {n} new file', '🔎 Scan: {recovered} recovered, {size} linked by title, {n} new files', newTracks.length, { recovered: recovered, size: matched.size }));
+    } catch (e) { toast(t('Scan failed: {error}', { error: e.message || e }), 'error'); }
   }
 
   // Point a track at audio that already exists — a file in the album folder (used in place) or one
@@ -307,8 +341,8 @@ export default function App() {
       if (!inFolder) up.backupFile = await backupClip({ ...tk, ...up }, blob);
       updateProject((pp) => ({ ...pp, tracks: pp.tracks.map((x) => (x.id === trackId ? { ...x, ...up } : x)) }));
       writeSkeleton();
-      showToast(`📎 “${tk.title || 'Track'}” → ${inFolder ? src : src.name}`);
-    } catch (e) { showToast(t('Link failed: {error}', { error: e.message || e })); }
+      toast(`📎 “${tk.title || 'Track'}” → ${inFolder ? src : src.name}`);
+    } catch (e) { toast(t('Link failed: {error}', { error: e.message || e }), 'error'); }
   }
 
   const loadSkeleton = useCallback(async () => {
@@ -317,36 +351,79 @@ export default function App() {
       const text = await readTextFrom(dir, `${albumPath(p)}/album.json`);
       const merged = await backfillTracks(mergeSkeleton(p, JSON.parse(text)), dir);
       updateProject(() => merged);
-      lastJsonRef.current = text;
-    } catch (e) { alert(t('Could not load album.json from the folder: {error}', { error: e.message || e })); }
+      known.current.set(p.id, text);
+    } catch (e) { toast(t('Could not load album.json from the folder: {error}', { error: e.message || e }), 'error'); }
   }, [dir, updateProject, albumPath]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Watch the active album's album.json and live-reload when an external editor (e.g. a Claude Code
   // session) changes it. File System Access has no change events, so we poll the file's text every
   // few seconds and diff it against what we last wrote/loaded (self-writes are ignored). ponytail:
   // poll, not a watcher — the API offers no push; 2.5s is plenty for a hand-off workflow.
-  function flashSynced() { setJustSynced(true); if (syncTimer.current) clearTimeout(syncTimer.current); syncTimer.current = setTimeout(() => setJustSynced(false), 2500); }
+  function flashSynced() { toast(t('↻ Synced from folder')); }
   useEffect(() => {
     if (!dir || !active?.id || !watch) return;
-    let cancelled = false, baseline = null;
+    const id = active.id;
+    let cancelled = false, baseline = null, looked = false;
     const tick = async () => {
       try {
-        const text = await readTextFrom(dir, `${albumPath(activeRef.current)}/album.json`);
-        if (cancelled) return;
-        if (baseline === null) { baseline = text; if (lastJsonRef.current === null) lastJsonRef.current = text; return; } // silent baseline on open
-        if (text !== baseline && text !== lastJsonRef.current) {
-          let json; try { json = JSON.parse(text); } catch { return; } // partial write mid-save — retry next tick
-          baseline = text; lastJsonRef.current = text;
-          const merged = await backfillTracks(mergeSkeleton(activeRef.current, json), dir);
-          updateProject(() => merged);
-          flashSynced();
-        } else if (text !== baseline) { baseline = text; }
-      } catch { /* file missing / not written yet — ignore */ }
+        const p = activeRef.current; if (!p || p.id !== id) return;
+        const file = await readBlobFrom(dir, `${albumPath(p)}/album.json`);
+        const text = await file.text();
+        if (cancelled || text === baseline) return;
+        let json; try { json = JSON.parse(text); } catch { return; } // caught mid-save: look again next tick
+        const first = !looked; looked = true; baseline = text;
+        const k = known.current.get(id);
+        if (isOurs(text) || (k != null && sameJson(text, k))) return; // the app's own write, or already taken in
+        const cur = activeRef.current;
+        // Changed by someone else. A change made while the album was closed (found on the first look) is
+        // taken in only if it is newer than the app's last edit — otherwise the app's copy wins and is
+        // written over it. Any change after that is someone editing the open album: always taken in.
+        if (sameJson(text, JSON.stringify(buildAlbumJson(cur))) || (first && file.lastModified <= (cur.updatedAt || 0))) { known.current.set(id, text); return; }
+        known.current.set(id, text);
+        const merged = await backfillTracks(mergeSkeleton(cur, json), dir);
+        if (cancelled || activeRef.current?.id !== id) return;
+        updateProject(() => merged);
+        flashSynced();
+      } catch { /* not there (yet): nothing to take in */ }
     };
     tick();
     const iv = setInterval(tick, 2500);
     return () => { cancelled = true; clearInterval(iv); };
   }, [dir, active?.id, watch, updateProject, albumPath]);
+  // …and the other way: about 1.5 s after the open album last changed its album.json is rewritten, so an
+  // agent always starts from what the app holds; leaving the album writes it at once rather than
+  // dropping the change. Only while watching is on, and only past syncAlbumJson's checks.
+  useEffect(() => {
+    if (!dir || !active || !watch) return;
+    const id = active.id, tm = setTimeout(() => syncAlbumJson(id), 1500);
+    return () => { clearTimeout(tm); if (activeRef.current?.id !== id) syncAlbumJson(id); };
+  }, [active, dir, watch, albumPath]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Write one album's album.json: only if no one else changed that file since the app last wrote or
+  // took it in (a file the app has not seen yet: only when the app's copy is the newer one), never into
+  // a folder that is moving, and never for an album that is gone. → true when written.
+  async function syncAlbumJson(id) {
+    const latest = () => (activeRef.current?.id === id ? activeRef.current : projectsRef.current.find((x) => x.id === id));
+    const p = latest(), was = known.current.get(id);
+    if (!p || !dir || moving.current) return false;
+    if (was != null && sameJson(JSON.stringify(buildAlbumJson(p)), was)) return false;
+    try {
+      if (!(await canWriteQuietly(dir))) return false;
+      const path = `${albumPath(p)}/album.json`;
+      const file = await readBlobFrom(dir, path).catch(() => null);
+      const onDisk = file ? await file.text() : null;
+      const free = onDisk == null ? was == null : was != null ? sameJson(onDisk, was)
+        : file.lastModified <= (p.updatedAt || 0) || sameJson(onDisk, JSON.stringify(buildAlbumJson(p)));
+      if (!free) return false; // someone else's change: the watcher or the folder scan takes it in first
+      const now = latest(); // moved, renamed, deleted or written meanwhile? then not this time
+      if (!now || moving.current || known.current.get(id) !== was || `${albumPath(now)}/album.json` !== path) return false;
+      const text = JSON.stringify(buildAlbumJson(now), null, 2);
+      noteWrite(id, text);
+      await writeToDir(dir, path, new Blob([text], { type: 'application/json' }))
+        .catch((e) => { if (was == null) known.current.delete(id); else known.current.set(id, was); throw e; });
+      return true;
+    } catch { return false; }
+  }
 
   // Discover groups/albums created ON DISK (e.g. by a separate Claude Code session) and reconcile them
   // into the app. Groups are matched/created by folder name + parent; albums by their album.json `id`
@@ -356,14 +433,18 @@ export default function App() {
     if (!d) return { groups: 0, albums: 0 };
     let scan;
     try { if (!(await ensureWritable(d))) return { groups: 0, albums: 0 }; scan = await scanAlbums(d, ign); }
-    catch (e) { if (!silent) alert(t('Folder scan failed: {error}', { error: e.message || e })); return { groups: 0, albums: 0 }; }
-    const curGroups = opts.groups || groups, curProjects = opts.projects || projects;
+    catch (e) { if (!silent) toast(t('Folder scan failed: {error}', { error: e.message || e }), 'error'); return { groups: 0, albums: 0 }; }
+    const curGroups = opts.groups || groupsRef.current, curProjects = opts.projects || projectsRef.current;
     const { newGroups, newProjects } = planImport(scan.albums, curGroups, curProjects, () => uid('g_'), () => uid('p_'));
     // Pick up in-place edits to albums the app already knows (any album, open or not).
     let refreshed = 0;
     for (const { project, json } of planRefresh(scan.albums, curGroups, await listProjects())) {
-      const merged = await backfillTracks(mergeSkeleton(project, json), d);
-      if (activeRef.current?.id === project.id) { lastJsonRef.current = JSON.stringify(buildAlbumJson(merged), null, 2); updateProject(() => merged); }
+      const text = JSON.stringify(json), k = known.current.get(project.id);
+      if (isOurs(text) || (k != null && sameJson(text, k))) continue; // the app's own write, or already taken in
+      const open = activeRef.current?.id === project.id;
+      const merged = await backfillTracks(mergeSkeleton(open ? activeRef.current : project, json), d);
+      known.current.set(project.id, text);
+      if (open && activeRef.current?.id === project.id) updateProject(() => merged);
       else await saveProject(merged);
       refreshed++;
     }
@@ -446,62 +527,125 @@ export default function App() {
   // Run a folder operation guarded by permission; failures are surfaced to the console, not fatal.
   async function fsOp(fn) { if (!dir) return; try { if (await ensureWritable(dir)) await fn(dir); } catch (e) { console.warn('folder sync failed:', e); } }
 
+  // A rename or a move changes where an album's folder IS, so it happens on disk first: if the
+  // folder can't be moved the app keeps the old name too, and the two never drift apart. → true when done.
+  async function moveFolder(from, to) {
+    if (!dir || from === to) return true;
+    moving.current++;
+    try {
+      if (!(await ensureWritable(dir))) throw new Error(t('the backup folder is locked — click its name in the top bar to unlock it'));
+      await moveDir(dir, from, to);
+      return true;
+    } catch (e) { toast(t('Nothing was changed — the folder could not be moved: {error}', { error: e.message || e }), 'error'); return false; } finally { moving.current--; }
+  }
+  // Names of the folders inside a group: a new or moved item takes one that is still free there.
+  const namesIn = (parentId, skipId) => siblingNames(parentId, groupsRef.current, projectsRef.current, skipId);
+  const tookName = (name) => toast(t('That name is already used there, so it is now “{name}”.', { name }));
+  // While songs are being made for an album its folder must stay where it is.
+  const jobsOn = (albumIds) => jobsRef.current.some((j) => (j.state === 'queued' || j.state === 'running') && albumIds.has(j.projectId));
+  const albumsUnder = (groupId) => { const ids = descendantIds(groupId, groupsRef.current); return new Set(projectsRef.current.filter((p) => ids.has(p.parentId)).map((p) => p.id)); };
+  const busyNote = () => toast(t('Songs are being generated here — try again when the queue is done, or cancel them in the queue.'), 'error');
+  // Save an album whose place or name changed, wherever it is shown. (A move alone is not new content.)
+  async function saveMoved(p, up) {
+    const base = activeRef.current?.id === p.id ? activeRef.current : p;
+    const next = await saveProject({ ...base, ...up }, { keepTime: (up.title ?? base.title) === base.title });
+    if (activeRef.current?.id === p.id) { activeRef.current = next; setActive(next); }
+    putLocal(next);
+    return next;
+  }
+
   async function newAlbum(parentId = null) {
-    const p = await saveProject({ id: uid('p_'), title: 'New Album', artist: '', description: '', meta: {}, parentId: parentId || null, tracks: [], createdAt: Date.now() });
-    await refreshProjects();
-    if (parentId) setExpanded((s) => new Set(s).add(parentId));
-    setActive(p);
+    const p = await saveProject({ id: uid('p_'), title: uniqueName(t('New album'), namesIn(parentId)), artist: '', description: '', meta: {}, parentId: parentId || null, tracks: [], createdAt: Date.now() });
+    putLocal(p);
     writeSkeleton(p); // create the album's folder + album.json on disk immediately
+    go('album', p.id, { rename: true }); // shown at once, its title ready to type over
   }
   async function newGroup(parentId = null) {
-    const name = prompt(t('Group name:'), 'New group'); if (name == null) return;
-    const g = { id: uid('g_'), name: name || 'Group', parentId: parentId || null };
-    await saveGroup(g);
+    const g = await saveGroup({ id: uid('g_'), name: uniqueName(t('New group'), namesIn(parentId), 'Group'), parentId: parentId || null });
+    setGroupsNow([...groupsRef.current, g]);
     if (parentId) setExpanded((s) => new Set(s).add(parentId));
-    await refreshGroups();
-    fsOp((d) => ensureDir(d, groupFolderPath(g, [...groups, g]))); // create the group folder now
+    fsOp((d) => ensureDir(d, groupFolderPath(g, groupsRef.current))); // create the group folder now
+    return g; // the sidebar puts its name straight into edit
   }
-  async function renameGroup(g) {
-    const name = prompt(t('Rename group:'), g.name); if (name == null || name === g.name) return;
-    const oldPath = groupFolderPath(g, groups);
-    const updated = { ...g, name: name || g.name };
-    await saveGroup(updated); await refreshGroups();
-    const newPath = groupFolderPath(updated, groups.map((x) => (x.id === g.id ? updated : x)));
-    fsOp((d) => moveDir(d, oldPath, newPath)); // rename the folder on disk
+  async function renameGroup(g, raw) {
+    const cur = groupsRef.current.find((x) => x.id === g.id); if (!cur) return;
+    const name = uniqueName(raw, namesIn(cur.parentId, cur.id), cur.name);
+    if (name === cur.name) return;
+    if (jobsOn(albumsUnder(cur.id))) return busyNote();
+    const next = { ...cur, name }, after = groupsRef.current.map((x) => (x.id === cur.id ? next : x));
+    if (!(await moveFolder(groupFolderPath(cur, groupsRef.current), groupFolderPath(next, after)))) return;
+    await saveGroup(next); setGroupsNow(groupsRef.current.map((x) => (x.id === cur.id ? next : x)));
+    if (name !== String(raw).trim()) tookName(name);
   }
-  async function removeGroup(g) {
-    if (!confirm(t('Delete group “{name}”? Its albums and sub-groups move up a level{value}.', { name: g.name, value: g.attachments?.length ? t('; its {count} attachment(s) are deleted', { count: g.attachments.length }) : '' }))) return;
+  async function renameAlbum(a, raw) {
+    const cur = await freshProject(a.id); if (!cur) return;
+    const title = uniqueName(raw, namesIn(cur.parentId, cur.id), cur.title);
+    if (title === cur.title) return;
+    if (jobsOn(new Set([cur.id]))) return busyNote();
+    if (!(await moveFolder(albumFolderPath(cur, groupsRef.current), albumFolderPath({ ...cur, title }, groupsRef.current)))) return;
+    await updateProjectById(cur.id, (p) => ({ ...p, title }));
+    syncAlbumJson(cur.id); // the title inside album.json follows
+    if (title !== String(raw).trim()) tookName(title);
+  }
+  // Shown at once, saved behind it: typing in a group's notes never waits for the database.
+  function changeGroup(g, up) { const next = { ...g, ...up }; setGroupsNow(groupsRef.current.map((x) => (x.id === g.id ? next : x))); saveGroup(next).catch(() => {}); }
+  async function removeGroup(g0) {
+    const g = groupsRef.current.find((x) => x.id === g0.id); if (!g) return;
     const parent = g.parentId || null;
-    const gPath = groupFolderPath(g, groups);
-    const childGroups = groups.filter((x) => x.parentId === g.id);
-    const childAlbums = projects.filter((x) => x.parentId === g.id);
-    const newGroups = groups.filter((x) => x.id !== g.id).map((x) => (x.parentId === g.id ? { ...x, parentId: parent } : x));
-    await fsOp(async (d) => { // move direct children up a level, then drop the now-empty group folder
-      for (const cg of childGroups) await moveDir(d, groupFolderPath(cg, groups), groupFolderPath({ ...cg, parentId: parent }, newGroups));
-      for (const a of childAlbums) await moveDir(d, albumFolderPath(a, groups), albumFolderPath({ ...a, parentId: parent }, newGroups));
+    const kids = [...groupsRef.current.filter((x) => x.parentId === g.id).map((item) => ({ kind: 'group', item })), ...projectsRef.current.filter((x) => x.parentId === g.id).map((item) => ({ kind: 'album', item }))];
+    const att = g.attachments?.length ? t('; its {count} attachment(s) are deleted', { count: g.attachments.length }) : '';
+    const msg = !parent && kids.some((k) => k.kind === 'album')
+      ? t('Delete group “{name}”? Its sub-groups move to the top level and its albums into “Ungrouped”{value}.', { name: g.name, value: att })
+      : t('Delete group “{name}”? Its albums and sub-groups move up a level{value}.', { name: g.name, value: att });
+    if (!(await ask.confirm(msg, { title: t('Delete group'), ok: t('Delete group'), danger: true }))) return;
+    if (jobsOn(albumsUnder(g.id))) return busyNote();
+    // Each child moves up a level under a name that is free there — folder first, then the record, so
+    // a move that fails stops everything with disk and app still agreeing.
+    const taken = namesIn(parent, g.id);
+    for (const { kind, item } of kids) {
+      const gs = groupsRef.current;
+      if (kind === 'group') {
+        const next = { ...item, parentId: parent, name: uniqueName(item.name, taken, 'Group') }, after = gs.map((x) => (x.id === item.id ? next : x));
+        taken.push(next.name);
+        if (!(await moveFolder(groupFolderPath(item, gs), groupFolderPath(next, after)))) return;
+        await saveGroup(next); setGroupsNow(after);
+      } else {
+        const title = uniqueName(item.title, taken, 'Album'); taken.push(title);
+        if (!(await moveFolder(albumFolderPath(item, gs), albumFolderPath({ ...item, parentId: parent, title }, gs)))) return;
+        const next = await saveMoved(item, { parentId: parent, title });
+        if (title !== item.title) syncAlbumJson(next.id);
+      }
+    }
+    const gPath = groupFolderPath(g, groupsRef.current);
+    await fsOp(async (d) => {
       if (g.attachments?.length) { try { await removeDir(d, `${gPath}/attachments`); } catch { /* */ } }
       try { await removeFromDir(d, gPath); } catch { /* not empty / already gone */ }
     });
     for (const a of g.attachments || []) await deleteAttachment(a.id);
-    for (const cg of childGroups) await saveGroup({ ...cg, parentId: parent });
-    for (const pr of childAlbums) await saveProject({ ...pr, parentId: parent });
-    await deleteGroup(g.id); if (groupViewId === g.id) setGroupViewId(null); refreshGroups(); refreshProjects();
+    await deleteGroup(g.id); setGroupsNow(groupsRef.current.filter((x) => x.id !== g.id));
+    if (groupViewId === g.id) go('home');
+    await ensureGrouped(); await refreshGroups(); await refreshProjects(); // albums of a top-level group land in "Ungrouped"
+    const a = activeRef.current && (await getProject(activeRef.current.id));
+    if (a) { activeRef.current = a; setActive(a); }
   }
   async function moveItem(kind, id, parentId) {
+    parentId = parentId || null;
     if (kind === 'group') {
-      const g = groups.find((x) => x.id === id); if (!g) return;
-      const oldPath = groupFolderPath(g, groups);
-      const updated = { ...g, parentId };
-      await saveGroup(updated); await refreshGroups();
-      fsOp((d) => moveDir(d, oldPath, groupFolderPath(updated, groups.map((x) => (x.id === id ? updated : x)))));
+      const g = groupsRef.current.find((x) => x.id === id);
+      if (!g || (g.parentId || null) === parentId || (parentId && descendantIds(id, groupsRef.current).has(parentId))) return;
+      if (jobsOn(albumsUnder(id))) return busyNote();
+      const next = { ...g, parentId, name: uniqueName(g.name, namesIn(parentId, id), 'Group') }, after = groupsRef.current.map((x) => (x.id === id ? next : x));
+      if (!(await moveFolder(groupFolderPath(g, groupsRef.current), groupFolderPath(next, after)))) return;
+      await saveGroup(next); setGroupsNow(groupsRef.current.map((x) => (x.id === id ? next : x)));
+      if (next.name !== g.name) tookName(next.name);
     } else {
-      const p = projects.find((x) => x.id === id) || (activeRef.current?.id === id ? activeRef.current : null);
-      if (!p) return;
-      const oldPath = albumFolderPath(p, groups);
-      const next = { ...p, parentId };
-      await saveProject(next, { keepTime: true }); await refreshProjects();
-      if (activeRef.current?.id === id) { activeRef.current = next; setActive(next); }
-      fsOp((d) => moveDir(d, oldPath, albumFolderPath(next, groups)));
+      const p = await freshProject(id);
+      if (!p || !parentId || p.parentId === parentId) return; // an album always lives in a group
+      if (jobsOn(new Set([id]))) return busyNote();
+      const title = uniqueName(p.title, namesIn(parentId, id), 'Album');
+      if (!(await moveFolder(albumFolderPath(p, groupsRef.current), albumFolderPath({ ...p, parentId, title }, groupsRef.current)))) return;
+      const next = await saveMoved(p, { parentId, title });
+      if (title !== p.title) { syncAlbumJson(next.id); tookName(title); }
     }
     if (parentId) setExpanded((s) => new Set(s).add(parentId));
   }
@@ -509,23 +653,23 @@ export default function App() {
   // the dev server opens it; otherwise the one-time folder helper (tools/folder-helper) handles a
   // musicstudio-open: link. Both need the backup folder's absolute path (Settings) — the browser
   // never reveals it. Without them, the path is copied.
-  function showToast(msg) { setToast(msg); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 3000); }
+
   async function copyPath(rel) {
     const back = rel.replace(/\//g, '\\');
     const abs = prefs.backupPath ? `${prefs.backupPath.replace(/[\\/]+$/, '')}${back ? '\\' + back : ''}` : '';
     if (!abs) {
       setModal('settings');
-      return showToast(t('📂 Set the backup folder’s full path in Settings once — then 📂 opens Explorer'));
+      return toast(t('📂 Set the backup folder’s full path in Settings once — then 📂 opens Explorer'));
     }
     if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
       try {
         const r = await fetch('/__open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: abs }) });
-        if (r.ok) return showToast(t('📂 Opened in Explorer'));
+        if (r.ok) return toast(t('📂 Opened in Explorer'));
       } catch { /* not the dev server — try the helper */ }
     }
-    if (prefs.folderHelper) { location.href = 'musicstudio-open:' + encodeURIComponent(abs); return showToast(t('📂 Opening in Explorer…')); }
+    if (prefs.folderHelper) { location.href = 'musicstudio-open:' + encodeURIComponent(abs); return toast(t('📂 Opening in Explorer…')); }
     try { await navigator.clipboard.writeText(abs); } catch { /* */ }
-    showToast(t('📋 Path copied — install the folder helper (Settings) so 📂 opens Explorer'));
+    toast(t('📋 Path copied — install the folder helper (Settings) so 📂 opens Explorer'));
   }
   // File pickers open in the folder of what's on screen: the attachments' owner, the open album, the
   // selected group — else the backup root.
@@ -540,21 +684,87 @@ export default function App() {
   const copyAlbumPath = (p) => copyPath(albumPath(p));
   const copyGroupPath = (g) => copyPath(groupFolderPath(g, groups));
 
-  async function open(id) { setGroupViewId(null); setPlaylistId(null); lastJsonRef.current = null; setActive(await getProject(id)); }
-  function selectGroup(g) { setActive(null); setPlaylistId(null); setGroupViewId(g.id); }
-  function selectPlaylist(pl) { setActive(null); setGroupViewId(null); setPlaylistId(pl.id); }
-  async function newPlaylist() {
-    const name = prompt(t('Playlist name:'), 'New playlist'); if (name == null) return;
-    const pl = await savePlaylist({ id: uid('pl_'), name: name || 'Playlist', kind: 'static', items: [], rule: { field: 'all' }, createdAt: Date.now() });
-    await refreshPlaylists(); selectPlaylist(pl);
+  // ── Where you are ─────────────────────────────────────────────────────────────────────────
+  // One function decides what the main pane shows, and the address bar follows it — so Back and
+  // Forward, a reload and a bookmark all land on the same album, group, playlist or the Library.
+  const navOpts = useRef(null), navSeq = useRef(0), backTo = useRef({ view: 'home', id: null });
+  function go(view, id = null, opts = null) {
+    navOpts.current = opts;
+    const h = routeHash(view, id);
+    if (location.hash === h) routeRef.current({ view, id }); else location.hash = h;
   }
-  async function changePlaylist(pl) { const rec = await savePlaylist(pl); setPlaylists((ls) => ls.map((x) => (x.id === rec.id ? rec : x))); }
-  async function renamePlaylist(pl) { const name = prompt(t('Rename playlist:'), pl.name); if (name == null) return; await changePlaylist({ ...pl, name: name || pl.name }); }
-  async function removePlaylist(pl) { if (!confirm(t('Delete playlist “{name}”?', { name: pl.name }))) return; await deletePlaylist(pl.id); if (playlistId === pl.id) setPlaylistId(null); refreshPlaylists(); }
-  async function addTracksToPlaylist(items, plId) {
+  async function applyRoute(r, boot = false) {
+    const o = navOpts.current, my = ++navSeq.current; navOpts.current = null;
+    let { view, id } = r;
+    if (view === 'album') {
+      const p = activeRef.current?.id === id ? activeRef.current : await getProject(id);
+      if (my !== navSeq.current) return; // a newer navigation overtook this one
+      if (!p) { view = 'home'; id = null; history.replaceState(null, '', '#/'); if (!boot) toast(t('That album is no longer here.'), 'error'); }
+      else {
+        if (activeRef.current?.id !== id) { activeRef.current = p; setActive(p); }
+        setEdNav({ id, track: o?.track ? { id: o.track } : null, rename: !!o?.rename });
+      }
+    }
+    if (view !== 'album') { activeRef.current = null; setActive(null); }
+    if (view !== 'library' && view !== 'cloud') backTo.current = { view, id };
+    setGroupViewId(view === 'group' ? id : null);
+    setPlaylistId(view === 'playlist' ? id : null);
+    setShowLibrary(view === 'library'); setShowCloud(view === 'cloud');
+    if (view === 'cloud' && !boot && !drive) connectDrive();
+    setSetting('lastRoute', view === 'home' ? '' : routeHash(view, id)).catch(() => {});
+  }
+  routeRef.current = applyRoute;
+  useEffect(() => {
+    const onHash = () => { if (ready.current) routeRef.current(parseRoute(location.hash)); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const openAlbum = (id, trackId = null) => go('album', id, trackId ? { track: trackId } : null);
+  // "/" jumps to the search box, "?" lists the keyboard shortcuts — unless you are typing somewhere.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.backdrop, :popover-open')) return;
+      if (e.key === '/') { e.preventDefault(); [...document.querySelectorAll('input[type=search]')].find((el) => el.offsetParent)?.focus(); }
+      else if (e.key === '?') { e.preventDefault(); setModal('keys'); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // Files dropped on the page: audio goes into the open album — and the browser never leaves the app
+  // to "open" a dropped file.
+  useEffect(() => {
+    const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+    const over = (e) => { if (!hasFiles(e) || e.defaultPrevented) return; e.preventDefault(); e.dataTransfer.dropEffect = activeRef.current && !document.querySelector('.backdrop') ? 'copy' : 'none'; };
+    const drop = (e) => {
+      if (!hasFiles(e) || e.defaultPrevented) return;
+      e.preventDefault();
+      const p = activeRef.current; if (document.querySelector('.backdrop')) return;
+      const audio = [...e.dataTransfer.files].filter((f) => f.type.startsWith('audio/') || AUDIO_RE.test(f.name));
+      if (!p) return toast(t('Open an album first, then drop audio files on it.'), 'error');
+      if (!audio.length) return toast(t('Only audio files can be dropped here.'), 'error');
+      uploadTracks(p.id, audio).then(() => toast(t.n('{n} file added to “{title}”', '{n} files added to “{title}”', audio.length, { title: p.title || t('Untitled') })));
+    };
+    window.addEventListener('dragover', over); window.addEventListener('drop', drop);
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+  });
+
+  async function newPlaylist() {
+    const pl = await savePlaylist({ id: uid('pl_'), name: uniqueName(t('New playlist'), playlists.map((x) => x.name), 'Playlist'), kind: 'static', items: [], rule: { field: 'all' }, createdAt: Date.now() });
+    setPlaylists((ls) => [pl, ...ls]); go('playlist', pl.id);
+    return pl; // the sidebar puts its name straight into edit
+  }
+  // Shown at once, saved behind it: typing in a playlist rule never waits for the database.
+  function changePlaylist(pl) { setPlaylists((ls) => ls.map((x) => (x.id === pl.id ? pl : x))); savePlaylist(pl).catch(() => {}); }
+  function renamePlaylist(pl, name) { if (name && name !== pl.name) changePlaylist({ ...pl, name }); }
+  async function removePlaylist(pl) {
+    if (!(await ask.confirm(t('Delete playlist “{name}”?', { name: pl.name }), { title: t('Delete playlist'), ok: t('Delete'), danger: true }))) return;
+    await deletePlaylist(pl.id); setPlaylists((ls) => ls.filter((x) => x.id !== pl.id));
+    if (playlistId === pl.id) go('home');
+  }
+  function addTracksToPlaylist(items, plId) {
     const pl = playlists.find((p) => p.id === plId); if (!pl) return;
-    await changePlaylist({ ...pl, items: [...(pl.items || []), ...items] });
-    showToast(t('＋ Added {count} to “{name}”', { count: items.length, name: pl.name }));
+    changePlaylist({ ...pl, items: [...(pl.items || []), ...items] });
+    toast(t('＋ Added {count} to “{name}”', { count: items.length, name: pl.name }));
   }
 
   // Album cover: store the image blob, mirror it to the folder as cover.<ext>, embed in exports.
@@ -580,17 +790,32 @@ export default function App() {
     writeSkeleton();
   }
 
+  // A copy is independent of its original: every track gets its own audio clip and its own file in
+  // the copy's folder, attachments and the cover are copied too. (Other takes and stems stay with the
+  // original — sharing them is how deleting a copy used to destroy the original's audio.)
   async function duplicateAlbum(a) {
-    const src = a && (await getProject(a.id)); if (!src) return;
-    const tracks = [];
+    const src = a && (await freshProject(a.id)); if (!src) return;
+    const copy = { ...src, id: uid('p_'), title: uniqueName(t('{title} (copy)', { title: src.title || t('Album') }), namesIn(src.parentId)), cover: null, attachments: [], createdAt: Date.now() };
+    const path = albumFolderPath(copy, groupsRef.current);
+    const canWrite = !!dir && (await ensureWritable(dir).catch(() => false));
+    const put = async (name, blob) => { if (!canWrite || !name) return null; try { await writeToDir(dir, `${path}/${name}`, blob); return name; } catch { return null; } };
+    copy.tracks = [];
     for (const tk of src.tracks || []) {
-      const nt = { ...tk, id: uid('t_'), backupFile: null };
-      if (tk.clipId) { const b = await getClip(tk.clipId); if (b) { const nid = uid('clip_'); await putClip(nid, b); nt.clipId = nid; } }
-      tracks.push(nt);
+      const nt = { ...tk, id: uid('t_'), clipId: null, backupFile: null, importFile: undefined, takes: [], stems: undefined, repId: undefined, takeNote: '', error: '' };
+      const b = tk.clipId ? await getClip(tk.clipId) : null;
+      if (b) { nt.clipId = uid('clip_'); await putClip(nt.clipId, b); nt.backupFile = await put(`${sanitizeFilename(nt.title)}_${nt.clipId.slice(-5)}.${extOf(b.type, nt.fileName)}`, b); }
+      nt.status = nt.clipId ? 'ready' : 'idle';
+      copy.tracks.push(nt);
     }
-    const copy = { ...src, id: uid('p_'), title: `${src.title || 'Album'} (copy)`, tracks, cover: null, createdAt: Date.now() };
-    if (src.cover?.id) { const cb = await getClip(src.cover.id); if (cb) { const cid = uid('cover_'); await putClip(cid, cb); copy.cover = { ...src.cover, id: cid }; } }
-    await saveProject(copy); await refreshProjects(); setActive(copy); writeSkeleton(copy);
+    for (const at of src.attachments || []) {
+      const rec = await getAttachment(at.id); if (!rec) continue;
+      const id = uid('a_'); await putAttachment(id, rec);
+      copy.attachments.push({ ...at, id });
+      await put(at.file, rec.kind === 'note' ? new Blob([rec.text || ''], { type: 'text/markdown' }) : rec.blob);
+    }
+    if (src.cover?.id) { const cb = await getClip(src.cover.id); if (cb) { const cid = uid('cover_'); await putClip(cid, cb); copy.cover = { ...src.cover, id: cid }; await put(src.cover.file, cb); } }
+    const saved = await saveProject(copy); putLocal(saved); writeSkeleton(saved);
+    go('album', saved.id);
   }
 
   // Drag the sidebar/main divider; persist the width.
@@ -603,43 +828,80 @@ export default function App() {
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
   }
-  async function removeAlbum(a) {
-    if (!confirm(t('Delete “{title}” and its audio?', { title: a.title }))) return;
-    const path = albumFolderPath(a, groups);
-    await deleteProject(a.id);
-    if (activeRef.current?.id === a.id) setActive(null);
-    refreshProjects();
-    fsOp((d) => removeDir(d, path)); // remove the album's folder (audio, album.json, attachments)
+  async function removeAlbum(a0) {
+    const a = await freshProject(a0.id); if (!a) return;
+    const n = (a.tracks || []).filter((tk) => tk.clipId).length;
+    const msg = n ? t.n('“{title}” and its {n} song will be deleted — from this app and from the album’s folder. This cannot be undone.', '“{title}” and its {n} songs will be deleted — from this app and from the album’s folder. This cannot be undone.', n, { title: a.title || t('Untitled') })
+      : t('Delete “{title}”? This cannot be undone.', { title: a.title || t('Untitled') });
+    if (!(await ask.confirm(msg, { title: t('Delete album'), ok: t('Delete album'), danger: true }))) return;
+    if (jobsOn(new Set([a.id]))) return busyNote();
+    const path = albumFolderPath(a, groupsRef.current), others = projectsRef.current.filter((p) => p.id !== a.id);
+    await deleteProject(a.id, new Set(others.flatMap(albumClipIds))); // audio another album still points at stays
+    setProjectsNow(others);
+    if (activeRef.current?.id === a.id) go('home');
+    // Albums made before names were kept unique may share one folder: then it stays, for the other one.
+    if (others.some((p) => albumFolderPath(p, groupsRef.current) === path)) toast(t('Its folder was kept — another album uses the same one.'));
+    else fsOp((d) => removeDir(d, path)); // the album's folder (audio, album.json, attachments)
+  }
+  // Delete tracks from the open album. Undoable for a few seconds; only when that time is up are
+  // their audio and files really removed — and only what nothing else still uses.
+  function removeTracks(ids) {
+    const p = activeRef.current; if (!p) return;
+    const set = new Set(ids), projectId = p.id, order = (p.tracks || []).map((tk) => tk.id);
+    const gone = (p.tracks || []).filter((tk) => set.has(tk.id)).map((tk) => (tk.status === 'queued' || tk.status === 'gen' ? { ...tk, status: tk.clipId ? 'ready' : 'idle' } : tk));
+    if (!gone.length) return;
+    if (jobsRef.current.some((j) => j.state === 'running' && j.projectId === projectId && set.has(j.trackId))) return busyNote();
+    for (const j of jobsRef.current) if (j.state === 'queued' && j.projectId === projectId && set.has(j.trackId)) setJob(j.id, { state: 'cancelled', at: Date.now() });
+    updateProject((pp) => ({ ...pp, tracks: (pp.tracks || []).filter((tk) => !set.has(tk.id)) }));
+    toast(gone.length === 1 ? t('“{title}” deleted', { title: gone[0].title || t('Untitled') }) : t.n('{n} track deleted', '{n} tracks deleted', gone.length), {
+      action: { label: t('Undo'), run: async () => {
+        await updateProjectById(projectId, (pp) => ({ ...pp, tracks: restoreItems(pp.tracks || [], gone, order) }));
+        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`.trk[data-track="${CSS.escape(gone[0].id)}"]`)?.focus())); // back where the keyboard was
+      } },
+      onExpire: () => purgeTracks(projectId, gone),
+    });
+  }
+  async function purgeTracks(projectId, gone) {
+    try {
+      const all = await listProjects(), used = new Set(all.flatMap(albumClipIds));
+      for (const c of gone.flatMap(trackClipIds)) if (!used.has(c)) await deleteClip(c);
+      const p = all.find((x) => x.id === projectId); if (!p || !dir) return;
+      // Only files the app wrote for the deleted tracks, and none another track still uses (one may be
+      // linked to the very same file).
+      const keep = new Set((p.tracks || []).flatMap(trackFiles)), base = albumFolderPath(p, groupsRef.current);
+      await fsOp(async (d) => { for (const f of gone.flatMap(trackOwnFiles)) if (!keep.has(f)) await removeFromDir(d, `${base}/${f}`).catch(() => {}); });
+      syncAlbumJson(projectId);
+    } catch (e) { console.warn('clean-up after deleting tracks failed:', e); }
   }
 
   async function pickBackup() {
     try {
       const h = await pickBackupDir();
-      if (await looksLikeAppFolder(h)) { alert(t('That folder is (or contains) the Music Studio app. Choose a folder OUTSIDE the app so generated audio and album skeletons never mix with the running code.')); return; }
+      if (await looksLikeAppFolder(h)) { toast(t('That folder is (or contains) the Music Studio app. Choose a folder OUTSIDE the app so generated audio and album skeletons never mix with the running code.'), { tone: 'error', ms: 12000 }); return; }
       await ensureWritable(h); await setBackupDir(h); setDir(h);
       try { await writeToDir(h, 'AGENT.md', new Blob([rootAgentMarkdown()], { type: 'text/markdown' })); } catch { /* best-effort */ }
       if (activeRef.current) { writeSkeleton(activeRef.current, h); flushAttachments(activeRef.current.attachments, albumPath(activeRef.current), h); }
       for (const g of groups) if (g.attachments?.length) flushAttachments(g.attachments, groupFolderPath(g, groups), h);
       importFromFolder(true, { dir: h }); // discover any groups/albums already on disk
-    } catch (e) { if (e?.name !== 'AbortError') alert(e.message); }
+    } catch (e) { if (e?.name !== 'AbortError') toast(e.message, 'error'); }
   }
   async function dropBackup() { await clearBackupDir(); setDir(null); }
 
   // ── Publish (device sync) — a second folder finished albums are written to as tagged tracks ──
   async function pickPublish() {
-    try { const h = await pickBackupDir(); await ensureWritable(h); await setPublishDir(h); setPubDir(h); showToast(t('⇪ Publishing to {name}', { name: h.name })); }
-    catch (e) { if (e?.name !== 'AbortError') alert(e.message); }
+    try { const h = await pickBackupDir(); await ensureWritable(h); await setPublishDir(h); setPubDir(h); toast(t('⇪ Publishing to {name}', { name: h.name })); }
+    catch (e) { if (e?.name !== 'AbortError') toast(e.message, 'error'); }
   }
   async function dropPublish() { await clearPublishDir(); setPubDir(null); }
   async function saveSyncMap(m) { setSyncMap(m); await setSetting('deviceSync', m); }
   async function publishOne(p) {
-    if (!pubDir) { showToast(t('Set a publish folder in Settings first')); setModal('settings'); return; }
+    if (!pubDir) { toast(t('Set a publish folder in Settings first')); setModal('settings'); return; }
     try {
-      showToast(t('⇪ Publishing “{title}”…', { title: p.title }));
+      toast(t('⇪ Publishing “{title}”…', { title: p.title }));
       const n = await publishAlbum(p, pubDir);
       if (n) { await saveSyncMap({ ...syncMap, [p.id]: { on: true, at: Date.now() } }); await notePublished([p]); } // published = synced
-      showToast(n ? t.n('⇪ “{title}” → {name} ({n} track)', '⇪ “{title}” → {name} ({n} tracks)', n, { title: p.title, name: pubDir.name }) : t('No ready tracks to publish yet'));
-    } catch (e) { showToast(t('Publish failed: {error}', { error: e.message || e })); }
+      toast(n ? t.n('⇪ “{title}” → {name} ({n} track)', '⇪ “{title}” → {name} ({n} tracks)', n, { title: p.title, name: pubDir.name }) : t('No ready tracks to publish yet'));
+    } catch (e) { toast(t('Publish failed: {error}', { error: e.message || e }), 'error'); }
   }
   // Reconcile the device folder with the chosen album set: publish missing/stale, remove deselected.
   // Returns the new sync map (or null on failure) so the Drive channel can publish the result.
@@ -662,9 +924,9 @@ export default function App() {
       await notePublished(plan.toWrite, m);
       setSyncBusy('');
       if (!quiet) setModal(null);
-      showToast(t('📱 Synced — {count} published, {count2} removed, {size} on device', { count: plan.toWrite.length, count2: plan.toRemove.length, size: selIds.size }));
+      toast(t('📱 Synced — {count} published, {count2} removed, {size} on device', { count: plan.toWrite.length, count2: plan.toRemove.length, size: selIds.size }));
       return m;
-    } catch (e) { setSyncBusy(''); showToast(t('Sync failed: {error}', { error: e.message || e })); return null; }
+    } catch (e) { setSyncBusy(''); toast(t('Sync failed: {error}', { error: e.message || e }), 'error'); return null; }
   }
 
   // ── File tags follow the app ──────────────────────────────────────────────────────────────
@@ -691,7 +953,7 @@ export default function App() {
       const canM = await canWriteQuietly(dir), canP = await canWriteQuietly(pubDir);
       if (!canM && !canP) return;
       const sigs = await getSetting('fileTagSigs', {});
-      const tick = () => { if (++n % 10 === 0) showToast(t('🏷 Updating file tags… {n2}', { n2: n })); };
+      const tick = () => { if (++n % 10 === 0) toast(t('🏷 Updating file tags… {n2}', { n2: n })); };
       for (const p of projects) {
         let pic; const picture = async () => (pic === undefined ? (pic = await coverPicture(p)) : pic);
         if (canM) for (const m of masterTargets(p)) {
@@ -724,7 +986,7 @@ export default function App() {
       }
       await setSetting('fileTagSigs', sigs);
       if (republished.length) { const at = Date.now(); await saveSyncMap({ ...syncMap, ...Object.fromEntries(republished.map((id) => [id, { on: true, at }])) }); }
-      if (n) showToast(t.n('🏷 File tags up to date ({n} file updated)', '🏷 File tags up to date ({n} files updated)', n));
+      if (n) toast(t.n('🏷 File tags up to date ({n} file updated)', '🏷 File tags up to date ({n} files updated)', n));
     } finally {
       run.busy = false;
       if (run.again) { run.again = false; tagSyncRef.current?.(); }
@@ -770,7 +1032,7 @@ export default function App() {
     // Only overwrite what we show if we're NOT the master (the master's own state is fresher).
     if (cat && (!pubDir || !projects.length)) setCatalog(cat);
     else if (cat && !catalog) setCatalog(cat);
-    if (!silent && !cat) showToast(t('No library published to Drive yet'));
+    if (!silent && !cat) toast(t('No library published to Drive yet'));
     return { applied: false };
   }
   async function connectDrive({ silent = false } = {}) {
@@ -781,8 +1043,8 @@ export default function App() {
       await pullCloud({ silent });
       if (pubDir && projects.length) await pushCatalog(); // we're the master — publish the library
       setCloudBusy('');
-      if (!silent) showToast(t('☁ Drive connected{value}', { value: driveProfile()?.email ? ` — ${driveProfile().email}` : '' }));
-    } catch (e) { setCloudBusy(''); if (!silent) showToast(t('Drive: {error}', { error: e.message || e })); }
+      if (!silent) toast(t('☁ Drive connected{value}', { value: driveProfile()?.email ? ` — ${driveProfile().email}` : '' }));
+    } catch (e) { setCloudBusy(''); if (!silent) toast(t('Drive: {error}', { error: e.message || e })); }
   }
   function disconnectDrive() { driveDisconnect(); setDrive(false); setCatalog(null); setRequests(null); }
   // Handle for the house two-device sync test (CoworkSyncHub/sync-check.mjs via ../sync-recipe.mjs):
@@ -802,9 +1064,9 @@ export default function App() {
       await driveSync(REQUEST_FILE, { load: () => req, save: (doc) => { req = doc; }, merge: (a, b) => mergeRequests(a, b, mergeRecords) });
       setRequests(req);
       setCloudBusy('');
-      if (pubDir) { await pullCloud({ silent: true }); showToast(t('☁ Request saved and applied')); }
-      else showToast(t('☁ Saved — your desktop will sync these next time it runs'));
-    } catch (e) { setCloudBusy(''); showToast(t('Save failed: {error}', { error: e.message || e })); }
+      if (pubDir) { await pullCloud({ silent: true }); toast(t('☁ Request saved and applied')); }
+      else toast(t('☁ Saved — your desktop will sync these next time it runs'));
+    } catch (e) { setCloudBusy(''); toast(t('Save failed: {error}', { error: e.message || e }), 'error'); }
   }
 
   // Reorganize wizard: create the new groups, then apply each move in order — every from/to path
@@ -823,14 +1085,16 @@ export default function App() {
           const from = groupFolderPath(g, gs); const next = { ...g, parentId: m.parentId };
           if (g.parentId) sources.add(g.parentId);
           gs = gs.map((x) => (x.id === m.id ? next : x)); await saveGroup(next);
-          await fsOp((d) => moveDir(d, from, groupFolderPath(next, gs)));
+          moving.current++;
+          try { await fsOp((d) => moveDir(d, from, groupFolderPath(next, gs))); } finally { moving.current--; }
         } else {
           const p = ps.get(m.id); if (!p) continue;
           const from = albumFolderPath(p, gs); const next = { ...p, parentId: m.parentId };
           if (p.parentId) sources.add(p.parentId);
           ps.set(m.id, next); await saveProject(next, { keepTime: true });
           if (activeRef.current?.id === m.id) { activeRef.current = next; setActive(next); }
-          await fsOp((d) => moveDir(d, from, albumFolderPath(next, gs)));
+          moving.current++;
+          try { await fsOp((d) => moveDir(d, from, albumFolderPath(next, gs))); } finally { moving.current--; }
         }
       }
       let pruned = 0;
@@ -840,14 +1104,14 @@ export default function App() {
           if (!g || g.attachments?.length || gs.some((x) => x.parentId === id) || [...ps.values()].some((p) => p.parentId === id)) break;
           await fsOp((d) => removeFromDir(d, groupFolderPath(g, gs)));
           await deleteGroup(id); gs = gs.filter((x) => x.id !== id); pruned++;
-          if (groupViewId === id) setGroupViewId(null);
+          if (groupViewId === id) go('home');
           id = g.parentId;
         }
       }
       groupsRef.current = gs;
-      showToast(t('🗂 {count} moved{value}{value2}', { count: plan.moves.length, value: plan.created.length ? t(', {count} group(s) created', { count: plan.created.length }) : '', value2: pruned ? t(', {pruned} empty removed', { pruned: pruned }) : '' }));
+      toast(t('🗂 {count} moved{value}{value2}', { count: plan.moves.length, value: plan.created.length ? t(', {count} group(s) created', { count: plan.created.length }) : '', value2: pruned ? t(', {pruned} empty removed', { pruned: pruned }) : '' }));
       setModal(null);
-    } catch (e) { showToast(t('Reorganize failed: {error}', { error: e.message || e })); }
+    } catch (e) { toast(t('Reorganize failed: {error}', { error: e.message || e }), 'error'); }
     setWizBusy(''); await ensureGrouped(); await refreshGroups(); await refreshProjects();
     const a = activeRef.current && (await getProject(activeRef.current.id)); // may have landed in "Ungrouped"
     if (a) { groupsRef.current = await listGroups(); activeRef.current = a; setActive(a); }
@@ -862,7 +1126,7 @@ export default function App() {
       const { parentId, created } = ensureGroupPath(group, groups, () => uid('g_'));
       for (const g of created) await saveGroup(g);
       const all = [...groups, ...created]; groupsRef.current = all;
-      const base = { id: uid('p_'), title: title.trim() || 'New album', artist: '', description: description || '', meta: {}, parentId, createdAt: Date.now() };
+      const base = { id: uid('p_'), title: uniqueName(title.trim() || t('New album'), siblingNames(parentId, all, projectsRef.current)), artist: '', description: description || '', meta: {}, parentId, createdAt: Date.now() }; // its own folder, never another album's
       const path = albumFolderPath(base, all);
       const canWrite = !!dir && (await ensureWritable(dir).catch(() => false));
       const keep = rows.filter((x) => x.file || x.prompt.trim());
@@ -885,11 +1149,10 @@ export default function App() {
       await ensureGrouped(); await refreshGroups(); await refreshProjects(); // ungrouped → "Ungrouped"
       const p = await getProject(base.id); groupsRef.current = await listGroups();
       if (parentId) setExpanded((x) => new Set(x).add(parentId));
-      setShowLibrary(false); setGroupViewId(null); setPlaylistId(null);
-      lastJsonRef.current = null; setActive(p); writeSkeleton(p);
+      writeSkeleton(p); go('album', p.id);
       setModal(null);
-      showToast(t('🧩 “{title}” — {count} with audio, {count2} to generate', { title: p.title, count: tracks.filter((tk) => tk.clipId).length, count2: tracks.filter((tk) => !tk.clipId).length }));
-    } catch (e) { showToast(t('Build failed: {error}', { error: e.message || e })); }
+      toast(t('🧩 “{title}” — {count} with audio, {count2} to generate', { title: p.title, count: tracks.filter((tk) => tk.clipId).length, count2: tracks.filter((tk) => !tk.clipId).length }));
+    } catch (e) { toast(t('Build failed: {error}', { error: e.message || e }), 'error'); }
     setWizBusy('');
   }
 
@@ -909,9 +1172,9 @@ export default function App() {
   async function updateProjectById(projectId, fn) {
     if (activeRef.current?.id === projectId) { updateProject(fn); return; }
     const p = await getProject(projectId); if (!p) return;
-    await saveProject(fn(p));
-    if (activeRef.current?.id === projectId) updateProject(fn);
-    refreshProjects();
+    const next = await saveProject(fn(p));
+    if (activeRef.current?.id === projectId) { activeRef.current = next; setActive(next); } // opened meanwhile: show what was just saved
+    putLocal(next);
   }
   const patchTrack = (projectId, trackId, up) => updateProjectById(projectId, (p) => ({ ...p, tracks: (p.tracks || []).map((tk) => (tk.id === trackId ? { ...tk, ...up } : tk)) }));
   // Uploads are pinned to the album they were started in, like generation.
@@ -942,19 +1205,30 @@ export default function App() {
     }
     for (const b of batches) await enqueue(b.projectId, b.trackIds, { ...opts, confirmed: true });
   }
-  async function rateTracks(batches, rating) {
-    for (const b of batches) { const ids = new Set(b.trackIds); await updateProjectById(b.projectId, (p) => ({ ...p, tracks: (p.tracks || []).map((tk) => (ids.has(tk.id) ? { ...tk, rating } : tk)) })); }
+  // One change to many albums at once: a write each, then ONE redraw for all of them (a redraw per
+  // album made rating 2,000 tracks from the Library take most of a minute). changes: [[projectId, fn]]
+  async function updateMany(changes) {
+    const saved = new Map();
+    for (const [id, fn] of changes) {
+      if (activeRef.current?.id === id) { updateProject(fn); continue; }
+      const p = await getProject(id); if (!p) continue;
+      const next = await saveProject(fn(p)); saved.set(id, next);
+      if (activeRef.current?.id === id) { activeRef.current = next; setActive(next); } // opened meanwhile
+    }
+    if (saved.size) setProjectsNow(projectsRef.current.map((x) => { const s = saved.get(x.id); return s && (s.updatedAt || 0) >= (x.updatedAt || 0) ? s : x; }));
   }
+  // The same change to many tracks across albums (rate or favourite from the Library).
+  const patchTracks = (batches, up) => updateMany(batches.map((b) => { const ids = new Set(b.trackIds); return [b.projectId, (p) => ({ ...p, tracks: (p.tracks || []).map((tk) => (ids.has(tk.id) ? { ...tk, ...up } : tk)) })]; }));
   async function enqueue(projectId, trackIds, opts = {}) {
-    if (!apiKey) { showToast(t('Set your ElevenLabs API key in Settings first')); setModal('settings'); return; }
-    if (!dir || !(await ensureWritable(dir))) { showToast(t('Connect the backup folder (outside the app) before generating')); setModal('settings'); return; }
+    if (!apiKey) { toast(t('Set your ElevenLabs API key in Settings first'), 'error'); setModal('settings'); return; }
+    if (!dir || !(await ensureWritable(dir))) { toast(t('Connect the backup folder (outside the app) before generating'), 'error'); setModal('settings'); return; }
     const p = await freshProject(projectId); if (!p) return;
     if (prefs.confirmSpend !== false && !opts.confirmed) return enqueueBatches([{ projectId, trackIds }], opts);
     const busy = new Set(jobsRef.current.filter((j) => (j.state === 'queued' || j.state === 'running') && (j.kind || '') === (opts.kind || '')).map((j) => j.trackId));
     const add = trackIds.filter((id) => !busy.has(id)).map((id) => ({ id: uid('j_'), projectId, trackId: id, album: p.title || 'Album', title: p.tracks.find((tk) => tk.id === id)?.title || 'Track', state: 'queued', plan: opts.plan || null, kind: opts.kind || '', videos: opts.videos || null, video: opts.video || null, variation: opts.variation || '' }));
     if (!add.length) return;
     if (typeof Notification !== 'undefined' && Notification.permission === 'default' && add.length > 1) { try { Notification.requestPermission(); } catch { /* */ } }
-    if (opts.kind !== 'stems') for (const j of add) await patchTrack(projectId, j.trackId, { status: 'queued', error: '' });
+    if (opts.kind !== 'stems') { const ids = new Set(add.map((j) => j.trackId)); await updateProjectById(projectId, (pp) => ({ ...pp, tracks: (pp.tracks || []).map((tk) => (ids.has(tk.id) ? { ...tk, status: 'queued', error: '' } : tk)) })); } // one write per album, not per track
     setJobsBoth((js) => [...js.filter((j) => j.state === 'queued' || j.state === 'running' || Date.now() - (j.at || 0) < 600000), ...add]);
     runQueue();
   }
@@ -980,12 +1254,12 @@ export default function App() {
           const save = async (title, clipId, blob, ext = extOf(blob.type, tk.fileName)) => { const name = `${sanitizeFilename(title || 'Track')}_${clipId.slice(-5)}.${ext}`; await writeToDir(dir, `${await folder()}/${name}`, blob); return name; };
           // House session ledger (standard 25): one 'compose' row per finished generation; the id keeps a retry from counting twice.
           const portal = (id) => { try { window.appFont?.logSession?.({ kind: 'compose', amount: 1, id }); } catch { /* ledger is best-effort */ } };
-          let twin = null;
+          let twin = null, partial = '';
           const qcOf = async (blob, expectSec) => { try { const ab = await decodeBlob(blob); const ch = [ab.getChannelData(0), ...(ab.numberOfChannels > 1 ? [ab.getChannelData(1)] : [])]; const m = qcMetrics(ch, ab.sampleRate); return { ...qcGrade(m, expectSec), ...m }; } catch { return null; } };
           // A new take becomes the track's audio; whatever was there is kept as a take.
           const adopt = (take) => updateProjectById(p.id, (pp) => ({ ...pp, tracks: (pp.tracks || []).map((x) => (x.id !== tk.id ? x : { ...x, ...takeToRep(take), status: 'ready', error: '', takes: [...(x.takes || []), ...(x.clipId ? [repAsTake(x)] : [])] })) }));
           if (job.kind === 'stems') {
-            setJob(job.id, { note: 'separating stems…' });
+            setJob(job.id, { note: t('separating stems…') });
             const src = await getClip(tk.clipId); if (!src) throw new Error(t('audio not found'));
             const files = await separateStems(src, job.variation || 'six_stems_v1', apiKey, tk.backupFile || 'song.mp3');
             const sub = `stems/${sanitizeFilename(tk.title || 'Track')}_${(tk.clipId || '').slice(-5)}`;
@@ -1016,31 +1290,40 @@ export default function App() {
             // Takes: N generations (each its own seed), quality-checked; the best becomes the track,
             // the rest — and the previous audio, if any — stack under it. Nothing is overwritten.
             const n = job.plan ? 1 : Math.max(1, Math.min(4, tk.takesN || prefs.takes || 1));
+            // Every take is filed under the track the moment it exists, so one that was paid for is
+            // never lost when a later one fails (or the page is closed half-way).
             const model = musicModelFor(tk), takes = [];
-            for (let i = 0; i < n; i++) {
-              setJob(job.id, { note: n > 1 ? `take ${i + 1}/${n}` : '' });
-              await patchTrack(p.id, tk.id, { status: 'gen' });
-              const seed = tk.lockSeed && Number.isInteger(tk.seed) && i === 0 ? tk.seed : Math.floor(Math.random() * 2147483647);
-              const body = composeBody(tk, { model, seed, phonetic: tk.phonetic ?? !!prefs.phoneticNames, c2pa: !!prefs.c2pa, finetuneId: tk.finetuneId || '', finetuneStrength: tk.finetuneStrength ?? 1, plan: job.plan || null });
-              const { blob, songId, meta } = await composeDetailed(body, apiKey);
-              portal(`${job.id}:${Date.now()}`);
-              const clipId = uid('clip_'); await putClip(clipId, blob);
-              const durationMs = await clipDurationMs(blob);
-              const qc = await qcOf(blob, (body.music_length_ms || planMs(body.composition_plan)) / 1000);
-              const sm = meta.song_metadata || {};
-              const title = (!tk.title || /^Track \d+$/.test(tk.title)) && sm.title ? sm.title : tk.title;
-              const backupFile = await save(title, clipId, blob);
-              const lrc = meta.words_timestamps?.length ? lrcFromWords(meta.words_timestamps, { title, artist: p.artist || '', album: p.title || '' }) : '';
-              if (lrc) await writeToDir(dir, `${await folder()}/${backupFile.replace(/\.[^.]+$/, '')}.lrc`, new Blob([lrc], { type: 'text/plain' })).catch(() => {});
-              takes.push({ id: uid('k_'), clipId, durationMs, sizeBytes: blob.size, mime: blob.type, backupFile, seed: body.seed, songId, qc, at: Date.now(), lrc, plan: toChunks(meta.composition_plan), meta: { title: sm.title || '', description: sm.description || '', genres: sm.genres || [], languages: sm.languages || [], explicit: !!sm.is_explicit }, model });
+            let failed = null;
+            for (let i = 0; i < n && !failed; i++) {
+              try {
+                setJob(job.id, { note: n > 1 ? t('take {i} of {n}', { i: i + 1, n }) : '' });
+                await patchTrack(p.id, tk.id, { status: 'gen' });
+                const seed = tk.lockSeed && Number.isInteger(tk.seed) && i === 0 ? tk.seed : Math.floor(Math.random() * 2147483647);
+                const body = composeBody(tk, { model, seed, phonetic: tk.phonetic ?? !!prefs.phoneticNames, c2pa: !!prefs.c2pa, finetuneId: tk.finetuneId || '', finetuneStrength: tk.finetuneStrength ?? 1, plan: job.plan || null });
+                const { blob, songId, meta } = await composeDetailed(body, apiKey);
+                portal(`${job.id}:${Date.now()}`);
+                const clipId = uid('clip_'); await putClip(clipId, blob);
+                const durationMs = await clipDurationMs(blob);
+                const qc = await qcOf(blob, (body.music_length_ms || planMs(body.composition_plan)) / 1000);
+                const sm = meta.song_metadata || {};
+                const title = (!tk.title || /^Track \d+$/.test(tk.title)) && sm.title ? sm.title : tk.title;
+                const backupFile = await save(title, clipId, blob).catch(() => null); // the audio is kept in the app even if the folder write fails
+                const lrc = meta.words_timestamps?.length ? lrcFromWords(meta.words_timestamps, { title, artist: p.artist || '', album: p.title || '' }) : '';
+                if (lrc && backupFile) await writeToDir(dir, `${await folder()}/${backupFile.replace(/\.[^.]+$/, '')}.lrc`, new Blob([lrc], { type: 'text/plain' })).catch(() => {});
+                const take = { id: uid('k_'), clipId, durationMs, sizeBytes: blob.size, mime: blob.type, backupFile, seed: body.seed, songId, qc, at: Date.now(), lrc, plan: toChunks(meta.composition_plan), meta: { title: sm.title || '', description: sm.description || '', genres: sm.genres || [], languages: sm.languages || [], explicit: !!sm.is_explicit }, model };
+                takes.push(take);
+                await updateProjectById(p.id, (pp) => ({ ...pp, tracks: (pp.tracks || []).map((x) => (x.id === tk.id ? { ...x, takes: [...(x.takes || []), take] } : x)) }));
+              } catch (e) { failed = e; }
             }
+            if (!takes.length) throw failed;
+            // The best of what was made becomes the track's audio; what was there before stays as a take.
             const best = job.plan ? takes[0] : takes.reduce((x, y) => ((y.qc?.score ?? -1) > (x.qc?.score ?? -1) ? y : x));
             await updateProjectById(p.id, (pp) => ({ ...pp, tracks: (pp.tracks || []).map((x) => {
               if (x.id !== tk.id) return x;
-              const prev = x.clipId ? [repAsTake(x)] : [];
               const title = (!x.title || /^Track \d+$/.test(x.title)) && best.meta.title ? best.meta.title : x.title;
-              return { ...x, ...takeToRep(best), title, status: 'ready', error: '', takes: [...(x.takes || []), ...prev, ...takes.filter((k) => k !== best)] };
+              return { ...x, ...takeToRep(best), title, status: 'ready', error: '', takes: [...(x.takes || []).filter((k) => k.id !== best.id), ...(x.clipId ? [repAsTake(x)] : [])] };
             }) }));
+            if (failed) partial = t('{done} of {n} takes were made, then: {error}', { done: takes.length, n, error: failed.message || String(failed) });
           } else {
             const k = trackKey(tk);
             twin = k && p.tracks.find((x) => x.id !== tk.id && x.clipId && trackKey(x) === k);
@@ -1053,7 +1336,8 @@ export default function App() {
             await patchTrack(p.id, tk.id, { status: 'ready', clipId, durationMs, sizeBytes: blob.size, mime: blob.type, error: '', backupFile });
           }
           const saved = await freshProject(p.id); if (saved) writeSkeleton(saved);
-          setJob(job.id, { state: twin ? 'reused' : 'done', at: Date.now(), note: '' }); ok++;
+          if (partial) { setJob(job.id, { state: 'error', error: partial, at: Date.now(), note: '' }); fail++; }
+          else { setJob(job.id, { state: twin ? 'reused' : 'done', at: Date.now(), note: '' }); ok++; }
         } catch (e) {
           if (job.kind !== 'stems') await patchTrack(p.id, tk.id, { status: 'error', error: e.message || String(e) });
           setJob(job.id, { state: 'error', error: e.message || String(e), at: Date.now() }); fail++;
@@ -1062,7 +1346,7 @@ export default function App() {
     } finally {
       runningRef.current = false;
       if (ok + fail > 1) {
-        showToast(t('✦ Generation queue done — {ok} ready{value}', { ok: ok, value: fail ? t(', {fail} failed', { fail: fail }) : '' }));
+        toast(t('✦ Generation queue done — {ok} ready{value}', { ok: ok, value: fail ? t(', {fail} failed', { fail: fail }) : '' }));
         try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Music Studio', { body: `Generation queue done — ${ok} ready${fail ? `, ${fail} failed` : ''}` }); } catch { /* */ }
       }
     }
@@ -1075,7 +1359,7 @@ export default function App() {
       if (dir && k.backupFile) for (const f of [k.backupFile, k.backupFile.replace(/\.[^.]+$/, '.lrc')]) await fsOp((d) => removeFromDir(d, `${albumPath(activeRef.current)}/${f}`));
     }
     await patchTrack(activeRef.current.id, tk.id, { takes: (tk.takes || []).filter((k) => !ids.includes(k.id)) });
-    showToast(t.n('🗑 {n} take deleted', '🗑 {n} takes deleted', kill.length));
+    toast(t.n('🗑 {n} take deleted', '🗑 {n} takes deleted', kill.length));
   }
   // Redo one section: keep the song outside the range (ElevenLabs reuses the stored audio) and
   // regenerate only the middle. Needs the song stored at ElevenLabs — older audio is uploaded first.
@@ -1084,14 +1368,14 @@ export default function App() {
     try {
       let songId = tk.songId;
       if (!songId) {
-        showToast(t('⇪ Uploading the current audio to ElevenLabs…'));
+        toast(t('⇪ Uploading the current audio to ElevenLabs…'));
         const blob = await getClip(tk.clipId); if (!blob) throw new Error(t('audio not found'));
         songId = (await uploadSong(blob, { withTimestamps: false, name: tk.backupFile || 'song.mp3' }, apiKey)).songId;
         await patchTrack(projectId, tk.id, { songId });
       }
       const plan = inpaintPlan(songId, tk.durationMs, from * 1000, to * 1000, { text: text || '', positive_styles: String(styles || '').split(',').map((x) => x.trim()).filter(Boolean), negative_styles: [], context_adherence: 'high' });
       enqueue(projectId, [tk.id], { plan });
-    } catch (e) { showToast(t('Redo failed: {error}', { error: e.message || e })); }
+    } catch (e) { toast(t('Redo failed: {error}', { error: e.message || e }), 'error'); }
   }
   // 🎧 New tracks from an existing song's reverse-engineered plan (see FromSong).
   async function createFromSong(o) {
@@ -1109,16 +1393,16 @@ export default function App() {
         setWizBusy(t('Planning sibling {k}/{siblings}…', { k: k, siblings: o.siblings }));
         const prompt = `A new original song in the same style, instrumentation, tempo, structure and mood as the source plan, with a different melody${o.lyrics ? ' and new lyrics on a related theme' : ''}. ${o.direction || ''} Variation ${k} of ${o.siblings}: make it distinct from the others.`;
         let plan = base;
-        try { plan = (await draftPlan({ prompt, lengthMs: planMs(base) || null, model: musicModelFor({}), source: { chunks: base.chunks.filter((c) => !c.song_id) } }, apiKey)) || base; } catch (e) { showToast(t('Sibling plan failed, using the source plan: {error}', { error: e.message || e })); }
+        try { plan = (await draftPlan({ prompt, lengthMs: planMs(base) || null, model: musicModelFor({}), source: { chunks: base.chunks.filter((c) => !c.song_id) } }, apiKey)) || base; } catch (e) { toast(t('Sibling plan failed, using the source plan: {error}', { error: e.message || e }), 'error'); }
         add.push({ ...mk(`${name} — sibling ${k}`, plan), lyrics: '' });
       }
       await updateProjectById(projectId, (pp) => ({ ...pp, tracks: [...(pp.tracks || []), ...add] }));
       if (o.addOriginal) { await uploadTracks(projectId, [o.file]); }
       const saved = await freshProject(projectId); if (saved) writeSkeleton(saved);
       setModal(null);
-      showToast(t('🎧 Added {value} track(s) from “{name}”', { value: add.length + (o.addOriginal ? 1 : 0), name: name }));
+      toast(t('🎧 Added {value} track(s) from “{name}”', { value: add.length + (o.addOriginal ? 1 : 0), name: name }));
       if (o.generate && add.length) enqueue(projectId, add.map((tk) => tk.id));
-    } catch (e) { showToast(t('From song failed: {error}', { error: e.message || e })); }
+    } catch (e) { toast(t('From song failed: {error}', { error: e.message || e }), 'error'); }
     setWizBusy('');
   }
   // 🎬 A music track scored from video clips (videos live only in the queue job).
@@ -1132,43 +1416,71 @@ export default function App() {
   const activeJobs = jobs.filter((j) => j.state === 'queued' || j.state === 'running');
 
   async function exportData() {
-    try { const bundle = await exportAllData(); download(new Blob([JSON.stringify(bundle)], { type: 'application/json' }), `musicstudio-backup-${new Date().toISOString().slice(0, 10)}.json`); showToast(t('💾 Backup downloaded')); }
-    catch (e) { showToast(t('Backup failed: {error}', { error: e.message || e })); }
+    try { const bundle = await exportAllData(); download(new Blob([JSON.stringify(bundle)], { type: 'application/json' }), `musicstudio-backup-${new Date().toISOString().slice(0, 10)}.json`); toast(t('💾 Backup downloaded')); }
+    catch (e) { toast(t('Backup failed: {error}', { error: e.message || e }), 'error'); }
   }
   async function importData() {
     const [f] = await pickFile('application/json,.json'); if (!f) return;
-    if (!confirm(t('Restore REPLACES current albums, groups, playlists, attachments and settings. Audio recovers from your backup folder (🔎 Scan folder). Continue?'))) return;
+    if (!(await ask.confirm(t('Restore REPLACES current albums, groups, playlists, attachments and settings. Audio recovers from your backup folder (🔎 Scan folder). Continue?'), { title: t('Restore a backup'), ok: t('Restore'), danger: true }))) return;
     try { await importAllData(JSON.parse(await f.text())); location.reload(); }
-    catch (e) { alert(t('Restore failed: {error}', { error: e.message || e })); }
+    catch (e) { toast(t('Restore failed: {error}', { error: e.message || e }), 'error'); }
   }
 
-  const trackInfo = useMemo(() => { const m = new Map(); for (const p of projects) for (const tk of p.tracks || []) m.set(tk.id, { title: tk.title, album: p.title || 'Album', albumId: p.id, track: tk }); return m; }, [projects]);
+  const trackInfo = useMemo(() => { const m = new Map(); for (const p of projects) for (const tk of p.tracks || []) m.set(tk.id, { title: tk.title, album: p.title || 'Album', artist: p.artist || '', albumId: p.id, track: tk }); return m; }, [projects]);
+  const infoOf = useCallback((id) => trackInfo.get(id), [trackInfo]);
+  const albumOfTrack = useCallback((id) => trackInfo.get(id)?.albumId, [trackInfo]);
+  const busyAlbums = useMemo(() => new Set(jobs.filter((j) => j.state === 'queued' || j.state === 'running').map((j) => j.projectId)), [jobs]);
+  // Leaving while songs are being made drops the queue — and what is mid-flight is already paid for.
+  const working = busyAlbums.size > 0;
+  useEffect(() => {
+    if (!working) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [working]);
   const groupView = groupViewId ? groups.find((g) => g.id === groupViewId) : null;
   const playlist = playlistId ? playlists.find((p) => p.id === playlistId) : null;
+
+  // What the sidebar can do, on one object that keeps its identity (its rows are memoized).
+  const act = useRef({}).current;
+  Object.assign(act, {
+    open: (id) => go('album', id), selectGroup: (g) => go('group', g.id), selectPlaylist: (pl) => go('playlist', pl.id),
+    newAlbum, newGroup, newPlaylist, renameGroup, renameAlbum, renamePlaylist, move: moveItem, duplicateAlbum,
+    deleteAlbum: removeAlbum, deleteGroup: removeGroup, deletePlaylist: removePlaylist, copyAlbumPath, copyGroupPath,
+  });
+  // A new place starts at its top, and the browser tab says where you are.
+  const where = showCloud ? 'cloud' : showLibrary ? 'library' : playlist ? 'pl:' + playlist.id : groupView ? 'g:' + groupView.id : active ? 'a:' + active.id : '';
+  useLayoutEffect(() => { document.querySelector('.main')?.scrollTo(0, 0); }, [where]);
+  const placeName = showCloud ? t('Cloud') : showLibrary ? t('Library') : playlist ? playlist.name : groupView ? groupView.name : active ? active.title : '';
+  useEffect(() => { document.title = placeName ? `${placeName} · ${APP_TITLE}` : APP_TITLE; }, [placeName]);
+  const moreMenu = (at) => openMenu(at, [
+    { icon: '🗂', label: t('Reorganize…'), title: t('Move many groups/albums at once, or sort albums into groups by genre/year/artist'), run: () => setModal('reorg') },
+    { icon: '⟳', label: t('Import from folder…'), disabled: !dir, title: t('Scan the folder for groups/albums created on disk (e.g. by a Claude Code session)'), run: () => setModal('import') },
+    { icon: '📱', label: t('Sync to device…'), disabled: !pubDir, title: pubDir ? t('Choose which albums are synced to {name} (your device folder)', { name: pubDir.name }) : t('Set a publish folder in Settings first'), run: () => setModal('sync') },
+    '-',
+    { checked: watch, label: t('Watch the folder for changes'), disabled: !dir, title: t('Auto-reload album.json when an external editor (e.g. a Claude Code session) changes it'), run: () => setWatch((w) => !w) },
+    '-',
+    { icon: '⌨', label: t('Keyboard shortcuts'), hint: '?', run: () => setModal('keys') },
+  ]);
 
   return (
     <>
       <div className="topbar">
-        <h1><span className="logo">◈</span>{' '}{t('Music Studio')}</h1>
-        <span className="dim" style={{ fontSize: 12 }}>{t('ElevenLabs album builder')}</span>
+        <h1><button className="link" onClick={() => go('home')} title={t('Start screen — the albums you edited last')}><span className="logo">◈</span>{' '}{t('Music Studio')}</button></h1>
+        <span className="dim tagline">{t('ElevenLabs album builder')}</span>
         <div className="spacer" />
-        {toast && <span style={{ fontSize: 12, color: 'var(--good)' }}>{toast}</span>}
-        {justSynced && <span style={{ fontSize: 12, color: 'var(--good)' }}>{t('↻ Synced from folder')}</span>}
-        {!apiKey && <span className="dim" style={{ fontSize: 12 }}>{t('⚠ No API key')}</span>}
+        {!apiKey && <button className="folder-chip warn" onClick={() => setModal('settings')} title={t('Add your ElevenLabs API key in Settings')}>{t('⚠ No API key')}</button>}
         {dir
           ? <button className="folder-chip" onClick={() => setModal('settings')} title={t('Connected backup folder — click to change')}>📁 {dir.name}</button>
           : <button className="folder-chip warn" onClick={() => setModal('settings')} title={t('No backup folder — click to connect')}>{t('⚠ Connect folder')}</button>}
-        <button onClick={() => { setShowLibrary((v) => !v); setShowCloud(false); }} className={showLibrary ? 'primary' : ''} title={t('Every song in one searchable, sortable table, with library stats')}>{t('📊 Library')}</button>
+        <button onClick={() => (showLibrary ? go(backTo.current.view, backTo.current.id) : go('library'))} className={showLibrary ? 'primary' : ''} aria-pressed={showLibrary} title={t('Every song in one searchable, sortable table, with library stats')}>{t('📊 Library')}</button>
         <button onClick={() => setModal('build')} title={t('Build an album from pasted prompts, prompt files and/or audio files — paired up by title')}>{t('🧩 Build album')}</button>
-        <button onClick={() => setModal('reorg')} title={t('Move many groups/albums at once, or sort albums into groups by genre/year/artist')}>{t('🗂 Reorganize')}</button>
-        <button onClick={() => setModal('import')} disabled={!dir} title={t('Scan the folder for groups/albums created on disk (e.g. by a Claude Code session)')}>{t('⟳ Import')}</button>
-        <button onClick={() => setWatch((w) => !w)} disabled={!dir} title={t('Auto-reload album.json when an external editor (e.g. a Claude Code session) changes it')}>{watch ? t('👁 Watching') : t('👁 Watch off')}</button>
         <button onClick={() => setModal('cowork')} title={t('Hand your albums and prompts to an AI agent through a folder, and read its notes back')}>{t('🤝 Cowork')}</button>
-        <button onClick={() => { setShowCloud((v) => !v); setShowLibrary(false); if (!drive) connectDrive(); }} className={showCloud ? 'primary' : ''} title={t('Browse the desktop library published to Google Drive and choose what syncs to your phone')}>{t('☁ Cloud')}{requests && pubDir && requestsPending(requests, 0) ? ' •' : ''}</button>
-        <button onClick={() => setModal('sync')} disabled={!pubDir} title={pubDir ? t('Choose which albums are synced to {name} (your device folder)', { name: pubDir.name }) : t('Set a publish folder in Settings first')}>{t('📱 Sync')}</button>
+        <button onClick={() => (showCloud ? go(backTo.current.view, backTo.current.id) : go('cloud'))} className={showCloud ? 'primary' : ''} aria-pressed={showCloud} title={t('Browse the desktop library published to Google Drive and choose what syncs to your phone')}>{t('☁ Cloud')}{requests && pubDir && requestsPending(requests, 0) ? ' •' : ''}</button>
         {jobs.length > 0 && <button onClick={() => setModal('queue')} className={activeJobs.length ? 'primary' : ''} title={t('Generation queue — runs in the background while you browse')}>{activeJobs.length ? t('✦ Generating {value}/{count}', { value: jobs.filter((j) => j.state !== 'queued' && j.state !== 'running' && j.state !== 'cancelled').length + 1, count: jobs.filter((j) => j.state !== 'cancelled').length }) : t('✦ Queue')}</button>}
         <button onClick={() => setModal('dashboard')} className="spend-btn" title={poolTitle(credits)}>{t('💲 Spend')}{credits?.limit > 0 && <span className="pool" style={{ '--pct': `${Math.min(100, (credits.used / credits.limit) * 100)}%`, '--c': poolColor(credits) }} />}
         </button>
+        <button onClick={(e) => moreMenu(e.currentTarget)} aria-haspopup="menu" title={t('Reorganize, import from the folder, device sync, keyboard shortcuts')}>{t('More ▾')}</button>
         {/* house standard: the signed-in Google picture, always visible; click opens Settings */}
         {createElement('app-account')}
         <button onClick={() => setModal('settings')}>{t('⚙ Settings')}</button>
@@ -1176,11 +1488,8 @@ export default function App() {
 
       <div className={`app${showCloud || showLibrary ? ' solo' : ''}`} style={{ gridTemplateColumns: `${sidebarW}px 6px 1fr` }}>
         <div className="sidebar">
-          <Sidebar groups={groups} projects={projects} playlists={playlists} activeId={active?.id} activeGroupId={groupViewId} activePlaylistId={playlistId} expanded={expanded}
-            onToggle={(id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; })}
-            onOpen={open} onSelectGroup={selectGroup} onSelectPlaylist={selectPlaylist} onNewPlaylist={newPlaylist} onNewAlbum={newAlbum} onNewGroup={newGroup}
-            onDeleteAlbum={removeAlbum} onDeleteGroup={removeGroup} onMove={moveItem} onRenameGroup={renameGroup}
-            onCopyAlbumPath={copyAlbumPath} onCopyGroupPath={copyGroupPath} />
+          <Sidebar groups={groups} projects={projects} playlists={playlists} activeId={active?.id} activeGroupId={groupViewId} activePlaylistId={playlistId}
+            expanded={expanded} onExpanded={setExpanded} busy={busyAlbums} albumOfTrack={albumOfTrack} act={act} />
         </div>
 
         <div className="divider" onMouseDown={startResize} title={t('Drag to resize')} />
@@ -1190,19 +1499,22 @@ export default function App() {
             ? <CloudLibrary catalog={catalog} requests={requests} busy={cloudBusy} isDesktop={!!pubDir}
                 onSave={saveCloudRequest} onRefresh={() => (drive ? pullCloud() : connectDrive())} />
             : showLibrary
-            ? <Library projects={projects} groups={groups} onOpenAlbum={(id) => { setShowLibrary(false); open(id); }} onRate={rateTracks} onGenerate={(b) => enqueueBatches(b)} playlists={playlists} onAddToPlaylist={addTracksToPlaylist} />
+            ? <Library projects={projects} groups={groups} onOpenAlbum={openAlbum} onPatch={patchTracks} onGenerate={(b) => enqueueBatches(b)} playlists={playlists} onAddToPlaylist={addTracksToPlaylist} />
             : playlist
-            ? <PlaylistView playlist={playlist} projects={projects} groups={groups} onChange={changePlaylist} onRename={() => renamePlaylist(playlist)} onDelete={() => removePlaylist(playlist)} onOpenAlbum={open} />
+            ? <PlaylistView playlist={playlist} projects={projects} groups={groups} onChange={changePlaylist} onDelete={() => removePlaylist(playlist)} onOpenAlbum={openAlbum}
+                onRename={async () => { const name = await ask.prompt(t('Playlist name'), playlist.name, { title: t('Rename playlist'), ok: t('Rename') }); if (name != null) renamePlaylist(playlist, name.trim()); }} />
             : groupView
-            ? <GroupView group={groupView} groups={groups} projects={projects} onOpenAlbum={open} onCopyPath={() => copyGroupPath(groupView)} onChangeGroup={async (up) => { await saveGroup({ ...groupView, ...up }); refreshGroups(); }} onAttachments={() => { setAttGroupId(groupView.id); setModal('attachments'); }} />
+            ? <GroupView group={groupView} groups={groups} projects={projects} onOpenAlbum={openAlbum} onCopyPath={() => copyGroupPath(groupView)} onChangeGroup={(up) => changeGroup(groupView, up)} onAttachments={() => { setAttGroupId(groupView.id); setModal('attachments'); }} />
             : active
-            ? <Editor project={active} apiKey={apiKey} prefs={prefs} voices={voices} ttsModels={ttsModels} backupReady={!!dir}
+            ? <Editor key={active.id} project={active} apiKey={apiKey} prefs={prefs} voices={voices} ttsModels={ttsModels} backupReady={!!dir}
                 group={groups.find((g) => g.id === active.parentId)} onTheme={setGroupTheme} coverUrl={coverUrl}
-                updateProject={updateProject} backupClip={backupClip} writeSkeleton={writeSkeleton}
+                updateProject={updateProject} updateAlbum={updateProjectById} backupClip={backupClip} writeSkeleton={writeSkeleton}
                 onSetCover={setCover} onClearCover={clearCover} onDuplicateAlbum={() => duplicateAlbum(active)} onCopyPath={() => copyAlbumPath(active)}
                 onExport={() => setModal('export')} onMetadata={() => setModal('metadata')} onAttachments={() => { setAttGroupId(null); setModal('attachments'); }} onLoadSkeleton={loadSkeleton} onScanFolder={scanAlbumFolder} onListAlbumAudio={listAlbumAudio} onLinkFile={linkTrackFile} onGenerate={(ids) => enqueue(active.id, ids)} onUpload={(files) => uploadTracks(active.id, files)} onDeleteTakes={deleteTakes} onInpaint={inpaintTrack} finetunes={finetunes} onFromSong={() => setModal('fromSong')} onFromVideo={() => setModal('fromVideo')} onStems={(tk, variation) => enqueue(active.id, [tk.id], { kind: 'stems', variation })} queued={activeJobs.filter((j) => j.projectId === active.id).length}
-                playlists={playlists} onAddToPlaylist={addTracksToPlaylist} onPublish={() => publishOne(active)} publishName={pubDir?.name} />
-            : <div className="empty" style={{ marginTop: 40 }}>{t('Select an album on the left, or create one.')}<br />{apiKey ? t('Set a backup folder (outside the app) before generating.') : t('Add your ElevenLabs API key in Settings, and set a backup folder (outside the app) before generating.')}</div>}
+                playlists={playlists} onAddToPlaylist={addTracksToPlaylist} onPublish={() => publishOne(active)} publishName={pubDir?.name}
+                onRename={(v) => renameAlbum(active, v)} onRemoveTracks={removeTracks} focusTitle={edNav?.id === active.id && edNav.rename} focusTrack={edNav?.id === active.id ? edNav.track : null}
+                allOpen={allOpen} onAllOpen={(v) => { setAllOpen(v); setSetting('editorAllOpen', v).catch(() => {}); }} />
+            : <Home projects={projects} groups={groups} apiKey={apiKey} dir={dir} onOpen={openAlbum} onSettings={() => setModal('settings')} />}
         </div>
       </div>
 
@@ -1214,14 +1526,12 @@ export default function App() {
           driveOn={drive} driveEmail={driveProfile()?.email} drivePicture={driveProfile()?.picture} driveAvailable={cloudAvailable()} cloudBusy={cloudBusy}
           onConnectDrive={async () => { await setSetting('driveOn', true); connectDrive(); }}
           onDisconnectDrive={async () => { await setSetting('driveOn', false); disconnectDrive(); }}
-          onPushCatalog={async () => { setCloudBusy(t('Pushing…')); try { const c = await pushCatalog(); showToast(t('☁ Published {count} albums to Drive', { count: c.albums.length })); } catch (e) { showToast(t('Push failed: {error}', { error: e.message || e })); } setCloudBusy(''); }} />
+          onPushCatalog={async () => { setCloudBusy(t('Pushing…')); try { const c = await pushCatalog(); toast(t('☁ Published {count} albums to Drive', { count: c.albums.length })); } catch (e) { toast(t('Push failed: {error}', { error: e.message || e }), 'error'); } setCloudBusy(''); }} />
       )}
-      <PlayerBar info={(id) => trackInfo.get(id)} onOpenAlbum={(id) => { setShowLibrary(false); setShowCloud(false); open(id); }} />
-      {spendAsk && <ConfirmSpend ask={spendAsk} onCancel={() => setSpendAsk(null)}
-        onConfirm={async (dontAsk) => { const a = spendAsk; setSpendAsk(null); if (dontAsk) { const np = { ...prefs, confirmSpend: false }; setPrefs(np); await setSetting('prefs', np); } enqueueBatches(a.batches, { ...a.opts, confirmed: true }); }} />}
+      <PlayerBar info={infoOf} onOpenAlbum={openAlbum} />
       {modal === 'fromSong' && active && <FromSong apiKey={apiKey} busy={wizBusy} onCreate={createFromSong} onClose={() => setModal(null)} />}
       {modal === 'fromVideo' && active && <FromVideo onCreate={createFromVideo} onClose={() => setModal(null)} />}
-      {modal === 'queue' && <GenQueue jobs={jobs} onCancel={cancelJob} onRetry={(j) => enqueue(j.projectId, [j.trackId])} onClear={() => setJobsBoth((js) => js.filter((j) => j.state === 'queued' || j.state === 'running'))} onOpenAlbum={(id) => { setModal(null); setShowLibrary(false); setShowCloud(false); open(id); }} onClose={() => setModal(null)} />}
+      {modal === 'queue' && <GenQueue jobs={jobs} onCancel={cancelJob} onRetry={(j) => enqueue(j.projectId, [j.trackId], { kind: j.kind, variation: j.variation, plan: j.plan, videos: j.videos, video: j.video })} onClear={() => setJobsBoth((js) => js.filter((j) => j.state === 'queued' || j.state === 'running'))} onOpenAlbum={(id) => { setModal(null); go('album', id); }} onClose={() => setModal(null)} />}
       {modal === 'dashboard' && <Dashboard credits={credits} onClose={() => setModal(null)} />}
       {modal === 'cowork' && <Cowork projects={projects} groups={groups} onClose={() => setModal(null)} />}
       {modal === 'build' && <BuildAlbum groups={groups} busy={wizBusy} onCreate={buildAlbum} onClose={() => setModal(null)} />}
@@ -1233,8 +1543,67 @@ export default function App() {
       {modal === 'import' && dir && (
         <Import ignored={ignored} onClose={() => setModal(null)}
           onScan={() => scanAlbums(dir, [])}
-          onApply={async (ignoreArr) => { setIgnored(ignoreArr); await setSetting('ignoredFolders', ignoreArr); const r = await importFromFolder(false, { ignored: ignoreArr }); alert(t('Imported {groups} group(s) and {albums} album(s); updated {value} album(s) edited on disk.', { groups: r.groups, albums: r.albums, value: r.refreshed || 0 })); }} />
+          onApply={async (ignoreArr) => { setIgnored(ignoreArr); await setSetting('ignoredFolders', ignoreArr); const r = await importFromFolder(false, { ignored: ignoreArr }); toast(t('Imported {groups} group(s) and {albums} album(s); updated {value} album(s) edited on disk.', { groups: r.groups, albums: r.albums, value: r.refreshed || 0 })); }} />
       )}
+      {modal === 'keys' && (
+        <Dialog title={t('Keyboard shortcuts')} onClose={() => setModal(null)} width={540} footer={<button className="primary" onClick={() => setModal(null)}>{t('Close')}</button>}>
+          <div className="keys">
+            <h3>{t('Anywhere')}</h3>
+            <kbd>/</kbd><span>{t('Search albums and songs')}</span>
+            <kbd>?</kbd><span>{t('Show this list')}</span>
+            <kbd>{t('Space')}</kbd><span>{t('Play or pause')}</span>
+            <kbd>← →</kbd><span>{t('Previous or next song')}</span>
+            <kbd>Alt ←</kbd><span>{t('Back to where you were')}</span>
+            <kbd>Esc</kbd><span>{t('Close a window or a menu')}</span>
+            <h3>{t('Library tree')}</h3>
+            <kbd>↑ ↓ ← →</kbd><span>{t('Walk the groups and albums; open or close a group')}</span>
+            <kbd>{t('Enter')}</kbd><span>{t('Open')}</span>
+            <kbd>F2</kbd><span>{t('Rename')}</span>
+            <kbd>Del</kbd><span>{t('Delete')}</span>
+            <h3>{t('Track list — click a track’s row first')}</h3>
+            <kbd>↑ ↓</kbd><span>{t('Previous or next track')}</span>
+            <kbd>{t('Enter')}</kbd><span>{t('Open or close the track')}</span>
+            <kbd>{t('Space')}</kbd><span>{t('Play or pause the track')}</span>
+            <kbd>Alt ↑ ↓</kbd><span>{t('Move the track up or down')}</span>
+            <kbd>Ctrl A</kbd><span>{t('Select all tracks')}</span>
+            <kbd>{t('Shift + click')}</kbd><span>{t('Select a range of tracks')}</span>
+            <kbd>Del</kbd><span>{t('Delete the track, or the selected ones (can be undone)')}</span>
+          </div>
+        </Dialog>
+      )}
+      {/* Last, so it sits over whatever else is open — it is the one that spends money. */}
+      {spendAsk && <ConfirmSpend ask={spendAsk} onCancel={() => setSpendAsk(null)}
+        onConfirm={async (dontAsk) => { const a = spendAsk; setSpendAsk(null); if (dontAsk) { const np = { ...prefs, confirmSpend: false }; setPrefs(np); await setSetting('prefs', np); } enqueueBatches(a.batches, { ...a.opts, confirmed: true }); }} />}
+      <UiHost />
     </>
+  );
+}
+
+// The start screen: what is still to set up, and the albums worked on last (the sidebar lists by name).
+function Home({ projects, groups, apiKey, dir, onOpen, onSettings }) {
+  const recent = [...projects].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
+  return (
+    <div className="home">
+      {(!apiKey || !dir) && (
+        <div className="empty">
+          {!apiKey ? t('Add your ElevenLabs API key in Settings, and set a backup folder (outside the app) before generating.') : t('Set a backup folder (outside the app) before generating.')}
+          <div style={{ marginTop: 12 }}><button className="primary" onClick={onSettings}>{t('⚙ Settings')}</button></div>
+        </div>
+      )}
+      {recent.length > 0 && <div className="section">{t('Recently edited')}</div>}
+      {recent.map((a) => {
+        const gaps = (a.tracks || []).filter(isGap).length, where = groups.find((g) => g.id === a.parentId);
+        return (
+          <button key={a.id} className="home-row" onClick={() => onOpen(a.id)}>
+            <span aria-hidden="true">🎵</span>
+            <span className="grow ell"><b>{a.title || t('Untitled')}</b>{where && <span className="dim"> — {where.name}</span>}</span>
+            {gaps > 0 && <span className="tree-warn" title={t.n('{n} song still to generate', '{n} songs still to generate', gaps)}>{gaps}⚡</span>}
+            <span className="dim">{t.n('{n} track', '{n} tracks', (a.tracks || []).length)}</span>
+            <span className="dim home-when">{fmtDateTime(a.updatedAt)}</span>
+          </button>
+        );
+      })}
+      {!projects.length && <div className="empty" style={{ marginTop: 16 }}>{groups.length ? t('Add an album with a group’s ＋♪ button on the left.') : t('Create a group on the left first — every album lives in a group.')}</div>}
+    </div>
   );
 }

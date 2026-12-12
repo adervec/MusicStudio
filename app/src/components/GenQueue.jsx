@@ -1,6 +1,7 @@
 import Dialog from './Dialog.jsx';
 import { t } from '../i18n.js';
 
+// i18n-keys: queued | running | done | error | cancelled
 const ICON = { queued: '⏳', running: '✦', done: '✓', reused: '♻', error: '⚠', cancelled: '✕' };
 const COLOR = { running: 'var(--accent)', done: 'var(--good)', reused: 'var(--good)', error: 'var(--bad)', cancelled: 'var(--dim)' };
 
@@ -23,7 +24,7 @@ export default function GenQueue({ jobs, onCancel, onRetry, onClear, onOpenAlbum
               <a href="#" onClick={(e) => { e.preventDefault(); onOpenAlbum(j.projectId); }}>{j.album}</a>
               {j.error && <div style={{ color: 'var(--bad)', fontSize: 11, whiteSpace: 'normal' }}>{j.error}</div>}
             </span>
-            <span className="dim" style={{ fontSize: 11 }}>{j.state === 'reused' ? t('reused identical audio') : j.state}</span>
+            <span className="dim" style={{ fontSize: 11 }}>{j.state === 'reused' ? t('reused identical audio') : t(j.state)}{j.note ? ` · ${j.note}` : ''}</span>
             {j.state === 'queued' && <button className="mini" onClick={() => onCancel(j)}>{t('Cancel')}</button>}
             {j.state === 'error' && <button className="mini" onClick={() => onRetry(j)}>{t('Retry')}</button>}
           </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Dialog from './Dialog.jsx';
+import { ask } from '../ui.jsx';
 import { MUSIC_MODELS, TTS_MODELS, listVoices, getSubscription } from '../api/elevenlabs.js';
 import { t, fmtNum } from '../i18n.js';
 // ttsModels (prop) is the account's live list; TTS_MODELS the fallback.
@@ -25,7 +26,7 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
   }
 
   return (
-    <Dialog title={t('Settings')} onClose={onClose} width={560}
+    <Dialog title={t('Settings')} onClose={onClose} width={560} guard
       footer={<><button onClick={onClose}>{t('Cancel')}</button><button className="primary" onClick={() => onSave(key, p)}>{t('Save')}</button></>}>
       <div className="section">{t('ElevenLabs API key')}</div>
       <div className="row">
@@ -69,8 +70,8 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
       <div className="section">{t('Erase everything')}</div>
       <p className="note">{t('Deletes every album, generated audio clip, the spend log, your API key and all settings from this browser. Files already in your backup folder and on Google Drive are not touched.')}</p>
       {/* Only this app's own data: every app by this maker shares one origin, so never localStorage.clear(). */}
-      <button className="mini" onClick={() => {
-        if (!window.confirm(t('Erase ALL Music Studio data in this browser, including generated audio you paid credits for?\n\nThis cannot be undone. Make sure your backup folder is up to date first.'))) return;
+      <button className="mini danger" onClick={async () => {
+        if (!(await ask.confirm(t('Erase ALL Music Studio data in this browser, including generated audio you paid credits for?\n\nThis cannot be undone. Make sure your backup folder is up to date first.'), { title: t('Erase everything'), ok: t('Erase everything'), danger: true }))) return;
         Object.keys(localStorage).filter((k) => k.startsWith('ms-')).forEach((k) => localStorage.removeItem(k));
         const del = indexedDB.deleteDatabase('MusicStudio');
         del.onsuccess = del.onerror = del.onblocked = () => window.location.reload();

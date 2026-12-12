@@ -9,7 +9,7 @@ export default function FromVideo({ onCreate, onClose }) {
   const [o, setO] = useState({ description: '', tags: '', addSfx: false, useAudioRef: false });
   const set = (k) => (e) => setO({ ...o, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   return (
-    <Dialog title={t('🎬 Music from video')} onClose={onClose} width={560}
+    <Dialog title={t('🎬 Music from video')} onClose={onClose} width={560} guard
       footer={<><button onClick={onClose}>{t('Cancel')}</button><button className="primary" disabled={!videos.length} onClick={() => onCreate({ videos, ...o, tags: o.tags.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10) })}>{t('Add track & generate')}</button></>}>
       <div className="row"><button onClick={async () => { const fs = await pickFile('video/*'); if (fs.length) setVideos((v) => [...v, ...fs].slice(0, 10)); }}>{t('＋ Add video…')}</button>
         <span className="dim" style={{ fontSize: 12 }}>{t('up to 10 clips, combined in this order')}</span></div>
