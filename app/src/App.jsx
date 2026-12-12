@@ -1142,7 +1142,7 @@ export default function App() {
     catch (e) { alert(t('Restore failed: {error}', { error: e.message || e })); }
   }
 
-  const trackInfo = useMemo(() => { const m = new Map(); for (const p of projects) for (const tk of p.tracks || []) m.set(tk.id, { title: tk.title, album: p.title || 'Album', albumId: p.id }); return m; }, [projects]);
+  const trackInfo = useMemo(() => { const m = new Map(); for (const p of projects) for (const tk of p.tracks || []) m.set(tk.id, { title: tk.title, album: p.title || 'Album', albumId: p.id, track: tk }); return m; }, [projects]);
   const groupView = groupViewId ? groups.find((g) => g.id === groupViewId) : null;
   const playlist = playlistId ? playlists.find((p) => p.id === playlistId) : null;
 

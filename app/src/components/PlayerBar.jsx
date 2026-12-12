@@ -11,6 +11,7 @@ const on = (b) => (b ? { color: 'var(--accent)', borderColor: 'var(--accent)' } 
 export default function PlayerBar({ info, onOpenAlbum }) {
   const p = usePlayer();
   const [open, setOpen] = useState(false);
+  useEffect(() => { p.setLookup(info); }, [p, info]);
   const shown = p.queue.length > 0;
   useEffect(() => { document.documentElement.style.setProperty('--bar', shown ? '62px' : '0px'); }, [shown]);
   if (!shown) return null;

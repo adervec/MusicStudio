@@ -17,6 +17,8 @@ export function PlayerProvider({ children }) {
   const [queue, setQueueS] = useState([]); const queueRef = useRef([]);
   const [index, setIndexS] = useState(-1); const indexRef = useRef(-1);
   const origRef = useRef(null); // queue before shuffling (null = not shuffled / edited since)
+  const loadRef = useRef(0);     // bumps on every load: only the newest one may set the audio
+  const lookupRef = useRef(null); // id -> the track as the library has it NOW (PlayerBar supplies it)
   const [playing, setPlaying] = useState(null);
   const [paused, setPaused] = useState(false);
   const [cur, setCur] = useState(0), [dur, setDur] = useState(0);
@@ -48,18 +50,23 @@ export function PlayerProvider({ children }) {
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function load(i) {
-    const q = queueRef.current, tk = q[i], a = audioRef.current;
-    if (!tk || !a) return;
-    setI(i); setPlaying(tk.id); setCur(0);
+    const q = queueRef.current, a = audioRef.current;
+    // The queue holds snapshots; a track regenerated, re-linked or given another take since it was
+    // queued plays its CURRENT audio, so the title shown and the sound always match.
+    const tk = q[i] && { ...q[i], ...(lookupRef.current?.(q[i].id)?.track || {}) };
+    if (!tk?.clipId || !a) return;
+    const my = ++loadRef.current;
+    a.pause(); // never let the previous song keep playing under the new title
+    setI(i); setPlaying(tk.id); setCur(0); setDur(0);
     const blob = await getClip(tk.clipId);
-    if (indexRef.current !== i) return; // another load won the race
+    if (loadRef.current !== my) return; // a newer load (even of the same index in a new queue) won the race
     if (!blob) { next(true); return; } // clip gone — skip it
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     urlRef.current = URL.createObjectURL(blob);
     a.src = urlRef.current; a.volume = Math.max(0, Math.min(1, tk.gain ?? 1));
     try { await a.play(); setPaused(false); } catch { setPaused(true); }
   }
-  function stop() { const a = audioRef.current; if (a) a.pause(); setQ([]); setI(-1); setPlaying(null); setPaused(false); origRef.current = null; }
+  function stop() { loadRef.current++; const a = audioRef.current; if (a) a.pause(); setQ([]); setI(-1); setPlaying(null); setPaused(false); origRef.current = null; }
   function togglePause() {
     const a = audioRef.current; if (!a || indexRef.current < 0) return;
     if (a.ended || (a.paused && a.currentTime >= (a.duration || Infinity) - 0.05)) return load(indexRef.current);
@@ -129,6 +136,7 @@ export function PlayerProvider({ children }) {
     pos: { idx: index, total: queue.length },
     playQueue, play, togglePause, stop, next: () => next(false), prev, seek, toggleShuffle, cycleRepeat,
     enqueue, removeAt, moveItem, playIndex: load, clearUpcoming,
+    setLookup: (fn) => { lookupRef.current = fn; },
   };
   return createElement(Ctx.Provider, { value }, children);
 }

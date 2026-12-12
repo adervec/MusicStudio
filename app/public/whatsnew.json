@@ -1,5 +1,11 @@
 [
  {
+  "date": "2026-12-11",
+  "items": [
+   "The player no longer plays one song under another's title: switching songs quickly stops the old one at once, and a track that was regenerated or given another take after you queued it plays its current audio."
+  ]
+ },
+ {
   "date": "2026-12-06",
   "items": [
    "Generating from a plain prompt works again: ElevenLabs stopped accepting a seed there, so one is now only sent with a composition plan (Reuse seed applies to planned tracks).",
