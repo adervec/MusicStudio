@@ -223,6 +223,7 @@
  "ElevenLabs error {status}": "ElevenLabs त्रुटि {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs गाना सुनकर उसका प्लान लौटाता है — भाग, शैलियाँ, बोल। नए ट्रैक पर Generate दबाने तक कुछ भी नहीं बनता (कोई संगीत क्रेडिट खर्च नहीं होता)।",
  "ElevenLabs rate limit / quota reached.": "ElevenLabs की दर सीमा / कोटा पूरा हो गया।",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs {date} को Music v1 हटा रहा है। जो गाने अब भी उस पर पिन हैं वे उसके बाद विफल होंगे: उन्हें नवीनतम पर बदलें।",
  "ElevenLabs returned no audio.": "ElevenLabs ने कोई ऑडियो नहीं लौटाया।",
  "Elsewhere": "कहीं और",
  "Ember": "अंगारा",
@@ -285,7 +286,7 @@
  "Grouping / content group": "ग्रुपिंग / कंटेंट ग्रुप",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "बैकअप फ़ोल्डर में मिले ग्रुप और एल्बम ऐप में सिंक किए जाते हैं। एल्बम वह कोई भी फ़ोल्डर है जिसमें",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "अपने एल्बम और प्रॉम्प्ट किसी फ़ोल्डर के ज़रिए AI एजेंट को सौंपें, और उसके नोट्स वापस पढ़ें",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "अपने एल्बम, ब्रीफ़ और प्रॉम्प्ट इस डिवाइस के किसी फ़ोल्डर के ज़रिए किसी एजेंट को सौंपें — CoworkSyncHub, Claude Desktop या कोई व्यक्ति — और उसके नोट्स यहाँ वापस आ जाते हैं। कुछ भी अपलोड नहीं होता, और केवल",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "अपने एल्बम, ब्रीफ़ और प्रॉम्प्ट अपने निजी क्लाउड फ़ोल्डर (आज Google Drive) के ज़रिए AI को सौंपें। आपके कंप्यूटर पर AI रनर वहीं जवाब देता है, और उसके नोट यहाँ लौट आते हैं। अनुरोध में आपके एल्बम के शीर्षक, प्रॉम्प्ट और बोल टेक्स्ट के रूप में होते हैं; कोई ऑडियो नहीं भेजा जाता।",
  "Hide stats": "आँकड़े छिपाएँ",
  "Hide": "छिपाएँ",
  "How ElevenLabs described the current audio": "ElevenLabs ने मौजूदा ऑडियो का वर्णन कैसे किया",
@@ -349,7 +350,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — सर्वोत्तम गुणवत्ता",
  "Music Studio": "Music Studio",
  "Music model": "संगीत मॉडल",
- "Music v1 — deprecated": "Music v1 — अप्रचलित",
+ "Music v1 — being removed": "Music v1 — हटाया जा रहा है",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — नवीनतम / सर्वोत्तम गुणवत्ता",
  "Name (5+ characters)": "नाम (5+ अक्षर)",
@@ -596,6 +597,7 @@
  "This attachment's content isn't in the browser store.": "इस अटैचमेंट की सामग्री ब्राउज़र स्टोर में नहीं है।",
  "This browser has no folder access — use Chrome or Edge.": "इस ब्राउज़र में फ़ोल्डर एक्सेस नहीं है — Chrome या Edge इस्तेमाल करें।",
  "This is written to": "यह यहाँ लिखा जाता है:",
+ "This kind of track ({type}) cannot be generated": "इस प्रकार का ट्रैक ({type}) जनरेट नहीं किया जा सकता",
  "Tick something and choose where it goes.": "कुछ चुनें और तय करें कि वह कहाँ जाए।",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "चुने गए एल्बम डिवाइस पर टैग किए ट्रैक + प्लेलिस्ट के रूप में रखे जाते हैं; चयन हटाने पर Apply में वे डिवाइस से हट जाते हैं (लाइब्रेरी की प्रति को छुआ नहीं जाता)। केवल ऐप द्वारा प्रकाशित फ़ोल्डर (.m3u वाले) ही हटाए जाते हैं।",
  "Title / prompt contains": "शीर्षक / प्रॉम्प्ट में शामिल हो",
@@ -661,8 +663,6 @@
  "album was deleted": "एल्बम हटा दिया गया",
  "album": "एल्बम",
  "album.json has no tracks[] array": "album.json में tracks[] ऐरे नहीं है",
- "and": "और",
- "are written, so this never collides with the": "लिखे जाते हैं, इसलिए यह कभी टकराता नहीं",
  "as": "के रूप में",
  "audio not found": "ऑडियो नहीं मिला",
  "auto": "स्वतः",
@@ -696,7 +696,6 @@
  "from {n2} rated songs": "{n2} रेट किए गए गानों से",
  "gap": "गैप",
  "hand": "हाथ से",
- "hand-off.": "हैंड-ऑफ़।",
  "high": "उच्च",
  "hold section lengths strictly": "भागों की लंबाई सख़्ती से रखें",
  "ignore": "अनदेखा करें",
@@ -771,6 +770,7 @@
   "one": "{localeString} अक्षर · {n} क्लिप",
   "other": "{localeString} अक्षर · {n} क्लिप"
  },
+ "{name} is not an audio file": "{name} ऑडियो फ़ाइल नहीं है",
  "{n} after this · {count} total": "इसके बाद {n} · कुल {count}",
  "{n} album|{n} albums": {
   "one": "{n} एल्बम",
@@ -783,6 +783,10 @@
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "one": "“{title}” में {n} फ़ाइल जोड़ी गई ",
   "other": "| “{title}” में {n} फ़ाइलें जोड़ी गईं"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n} फ़ाइल छोड़ी गई: ऑडियो नहीं है, या बहुत बड़ी है",
+  "other": "{n} फ़ाइलें छोड़ी गईं: ऑडियो नहीं हैं, या बहुत बड़ी हैं"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n} मेल खाता गाना ",

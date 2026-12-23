@@ -217,6 +217,7 @@
  "ElevenLabs error {status}": "Kesalahan ElevenLabs {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs mendengarkan lagu dan mengembalikan rencananya — bagian, gaya, lirik. Tidak ada yang dibuat (tanpa kredit musik) sampai Anda menekan Buat pada trek baru.",
  "ElevenLabs rate limit / quota reached.": "Batas laju / kuota ElevenLabs tercapai.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs menghapus Music v1 pada {date}. Lagu yang masih disematkan ke model itu akan gagal setelahnya: ganti ke Terbaru.",
  "ElevenLabs returned no audio.": "ElevenLabs tidak mengembalikan audio.",
  "Elsewhere": "Di tempat lain",
  "Ember": "Ember",
@@ -278,7 +279,7 @@
  "Grouping / content group": "Pengelompokan / grup konten",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "Grup dan album yang ditemukan di folder cadangan disinkronkan ke aplikasi. Album adalah folder apa pun yang berisi",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "Serahkan album dan prompt Anda ke agen AI lewat sebuah folder, dan baca kembali catatannya",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "Serahkan album, brief, dan prompt Anda ke agen melalui folder di perangkat ini — CoworkSyncHub, Claude Desktop, atau seseorang — dan catatannya kembali ke sini. Tidak ada yang diunggah, dan hanya",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "Serahkan album, ringkasan, dan prompt Anda ke AI melalui folder cloud pribadi Anda sendiri (saat ini Google Drive). Runner AI di komputer Anda menjawab di sana, dan catatannya kembali ke sini. Permintaan berisi judul album, prompt, dan lirik sebagai teks; tidak ada audio yang dikirim.",
  "Hide stats": "Sembunyikan statistik",
  "Hide": "Sembunyikan",
  "How ElevenLabs described the current audio": "Bagaimana ElevenLabs menggambarkan audio saat ini",
@@ -342,7 +343,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — kualitas terbaik",
  "Music Studio": "Music Studio",
  "Music model": "Model musik",
- "Music v1 — deprecated": "Music v1 — usang",
+ "Music v1 — being removed": "Music v1 — sedang dihapus",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — terbaru / kualitas terbaik",
  "Name (5+ characters)": "Nama (5+ karakter)",
@@ -586,6 +587,7 @@
  "This attachment's content isn't in the browser store.": "Isi lampiran ini tidak ada di penyimpanan browser.",
  "This browser has no folder access — use Chrome or Edge.": "Browser ini tidak memiliki akses folder — gunakan Chrome atau Edge.",
  "This is written to": "Ini ditulis ke",
+ "This kind of track ({type}) cannot be generated": "Jenis trek ini ({type}) tidak dapat dibuat",
  "Tick something and choose where it goes.": "Centang sesuatu dan pilih tujuannya.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "Album yang dicentang disimpan di perangkat sebagai trek bertag + playlist; membatalkan centang menghapusnya dari perangkat saat Terapkan (salinan pustaka tidak disentuh). Hanya folder yang dipublikasikan aplikasi (dengan .m3u) yang pernah dihapus.",
  "Title / prompt contains": "Judul / prompt mengandung",
@@ -651,8 +653,6 @@
  "album was deleted": "album telah dihapus",
  "album": "album",
  "album.json has no tracks[] array": "album.json tidak memiliki larik tracks[]",
- "and": "dan",
- "are written, so this never collides with the": "ditulis, jadi ini tidak pernah bertabrakan dengan",
  "as": "sebagai",
  "audio not found": "audio tidak ditemukan",
  "auto": "otomatis",
@@ -686,7 +686,6 @@
  "from {n2} rated songs": "dari {n2} lagu yang dinilai",
  "gap": "celah",
  "hand": "manual",
- "hand-off.": "serah terima.",
  "high": "tinggi",
  "hold section lengths strictly": "pertahankan panjang bagian dengan ketat",
  "ignore": "abaikan",
@@ -760,6 +759,7 @@
  "{localeString} chars · {n} clip|{localeString} chars · {n} clips": {
   "other": "{localeString} karakter · {n} klip"
  },
+ "{name} is not an audio file": "{name} bukan file audio",
  "{n} after this · {count} total": "{n} setelah ini · total {count}",
  "{n} album|{n} albums": {
   "other": "{n} album"
@@ -769,6 +769,9 @@
  },
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "other": "{n} file ditambahkan ke “{title}”"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "other": "{n} file dilewati: bukan audio, atau terlalu besar"
  },
  "{n} matching song|{n} matching songs": {
   "other": "{n} lagu cocok"

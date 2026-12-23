@@ -229,6 +229,7 @@
  "ElevenLabs error {status}": "ElevenLabs greška {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs sluša pjesmu i vraća njezin plan — dijelove, stilove, tekst. Ništa se ne generira (nema potrošnje kredita za glazbu) dok ne pritisnete Generiraj na novim skladbama.",
  "ElevenLabs rate limit / quota reached.": "Dosegnuto je ElevenLabs ograničenje brzine / kvota.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs uklanja Music v1 dana {date}. Pjesme koje su još prikvačene na njega nakon toga neće uspjeti: prebacite ih na Najnoviji.",
  "ElevenLabs returned no audio.": "ElevenLabs nije vratio zvuk.",
  "Elsewhere": "Drugdje",
  "Ember": "Žar",
@@ -292,7 +293,7 @@
  "Grouping / content group": "Grupiranje / grupa sadržaja",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "Grupe i albumi pronađeni u mapi za sigurnosnu kopiju sinkroniziraju se u aplikaciju. Album je svaka mapa koja sadrži",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "Predajte svoje albume i promptove AI agentu putem mape i pročitajte njegove bilješke",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "Predajte svoje albume, briefove i promptove agentu putem mape na ovom uređaju — CoworkSyncHub, Claude Desktop ili osobi — a njegove bilješke vraćaju se ovdje. Ništa se ne prenosi, a samo",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "Predajte albume, sažetke i promptove AI-ju kroz vlastitu privatnu mapu u oblaku (danas Google Drive). AI pokretač na vašem računalu odgovara ondje, a njegove se bilješke vraćaju ovamo. Zahtjev sadrži naslove albuma, promptove i tekstove pjesama kao tekst; zvuk se ne šalje.",
  "Hide stats": "Sakrij statistiku",
  "Hide": "Sakrij",
  "How ElevenLabs described the current audio": "Kako je ElevenLabs opisao trenutni zvuk",
@@ -356,7 +357,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — najbolja kvaliteta",
  "Music Studio": "Music Studio",
  "Music model": "Glazbeni model",
- "Music v1 — deprecated": "Music v1 — zastarjelo",
+ "Music v1 — being removed": "Music v1 — uklanja se",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — najnoviji / najbolja kvaliteta",
  "Name (5+ characters)": "Naziv (5+ znakova)",
@@ -606,6 +607,7 @@
  "This attachment's content isn't in the browser store.": "Sadržaj ovog privitka nije u pohrani preglednika.",
  "This browser has no folder access — use Chrome or Edge.": "Ovaj preglednik nema pristup mapama — koristite Chrome ili Edge.",
  "This is written to": "Ovo se zapisuje u",
+ "This kind of track ({type}) cannot be generated": "Ova vrsta zapisa ({type}) ne može se generirati",
  "Tick something and choose where it goes.": "Označite nešto i odaberite kamo ide.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "Označeni albumi ostaju na uređaju kao označene skladbe + popis za reprodukciju; poništavanje oznake uklanja ih s uređaja pri Primjeni (kopija u biblioteci ostaje netaknuta). Uklanjaju se samo mape koje je objavila aplikacija (s .m3u).",
  "Title / prompt contains": "Naslov / prompt sadrži",
@@ -671,8 +673,6 @@
  "album was deleted": "album je izbrisan",
  "album": "album",
  "album.json has no tracks[] array": "album.json nema polje tracks[]",
- "and": "i",
- "are written, so this never collides with the": "zapisuju se, tako da se nikad ne sudara s",
  "as": "kao",
  "audio not found": "zvuk nije pronađen",
  "auto": "auto",
@@ -706,7 +706,6 @@
  "from {n2} rated songs": "od {n2} ocijenjenih pjesama",
  "gap": "praznina",
  "hand": "ručno",
- "hand-off.": "primopredaja.",
  "high": "visoko",
  "hold section lengths strictly": "strogo drži duljine dijelova",
  "ignore": "zanemari",
@@ -782,6 +781,7 @@
   "few": "{localeString} znaka · {n} isječka",
   "other": "{localeString} znakova · {n} isječaka"
  },
+ "{name} is not an audio file": "{name} nije zvučna datoteka",
  "{n} after this · {count} total": "{n} nakon ovoga · ukupno {count}",
  "{n} album|{n} albums": {
   "one": "{n} album",
@@ -797,6 +797,11 @@
   "one": "{n} datoteka dodana u „{title}”",
   "few": "{n} datoteke dodane u „{title}”",
   "other": "{n} datoteka dodano u „{title}”"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n} datoteka preskočena: nije zvuk ili je prevelika",
+  "few": "{n} datoteke preskočene: nisu zvuk ili su prevelike",
+  "other": "{n} datoteka preskočeno: nisu zvuk ili su prevelike"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n} odgovarajuća pjesma",

@@ -11,7 +11,7 @@ operated by this project.
 | Data | Where it lives |
 |---|---|
 | Albums, groups, playlists, track prompts, settings | Your browser's IndexedDB, on your device |
-| Your ElevenLabs API key | Your browser's IndexedDB, on your device |
+| Your ElevenLabs API key | Your browser's local storage, on your device; left out of backup files |
 | Generated and uploaded audio | Your browser's IndexedDB **and** the local folder you choose |
 | Published albums (tracks + playlist) | The local "publish" folder you choose |
 
@@ -32,6 +32,10 @@ Drive. Two small JSON files are stored there:
 
 - `musicstudio-catalog.json` — your album titles, descriptions, metadata and tracklists (text only)
 - `musicstudio-requests.json` — which albums you ticked on your phone
+
+If you use **AI cowork sync**, the same private folder also holds its request and reply files
+(names starting `cowork-musicstudio`): your album titles, prompts and lyrics as text, and the advice
+the AI runner on your own computer writes back.
 
 **No audio is ever uploaded through the Google Drive API.** Access tokens are held in memory for the
 session only and are never written to disk. Disconnecting in Settings drops the token; deleting the

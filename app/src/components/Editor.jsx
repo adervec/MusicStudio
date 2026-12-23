@@ -22,7 +22,7 @@ import { t } from '../i18n.js';
 let dragIds = null; // track ids being dragged to a new place
 let focusSeq = 0;
 
-const canGenerate = (tk) => !(tk.status === 'gen' || tk.status === 'queued' || (tk.type === 'sfx' ? !tk.text?.trim() : tk.type === 'music' ? (tk.usePlan ? !tk.plan?.chunks?.length : !tk.prompt?.trim() || tk.prompt.length > MUSIC_PROMPT_MAX) : !(tk.text?.trim() && tk.voiceId)));
+const canGenerate = (tk) => !(tk.status === 'gen' || tk.status === 'queued' || (tk.type === 'sfx' ? !tk.text?.trim() : tk.type === 'music' ? (tk.usePlan ? !tk.plan?.chunks?.length : !tk.prompt?.trim() || tk.prompt.length > MUSIC_PROMPT_MAX) : tk.type === 'dialog' ? !(tk.text?.trim() && tk.voiceId) : true));
 // One line that says what a collapsed track is.
 const preview = (tk) => (tk.type === 'music' ? (tk.usePlan && tk.plan?.chunks?.length ? [t.n('{n} section', '{n} sections', tk.plan.chunks.length), ...(tk.plan.chunks[0].positive_styles || [])].join(' · ') : tk.prompt || '') : tk.type === 'upload' ? tk.fileName || '' : tk.text || '').replace(/\s+/g, ' ').slice(0, 200);
 // Does the thing now playing belong to this track (itself, one of its takes, one of its stems)?

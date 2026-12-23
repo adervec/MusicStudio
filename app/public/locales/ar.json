@@ -247,6 +247,7 @@
  "ElevenLabs error {status}": "خطأ ElevenLabs {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "يستمع ElevenLabs إلى الأغنية ويعيد خطتها — الأقسام والأساليب والكلمات. لا يُنشأ شيء (ولا يُستهلك رصيد موسيقى) حتى تضغط إنشاء على المقاطع الجديدة.",
  "ElevenLabs rate limit / quota reached.": "تم بلوغ حد المعدل / الحصة في ElevenLabs.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ستزيل ElevenLabs نموذج Music v1 في {date}. الأغاني التي ما زالت مثبّتة عليه ستفشل بعد ذلك: حوّلها إلى «الأحدث».",
  "ElevenLabs returned no audio.": "لم يُرجع ElevenLabs أي صوت.",
  "Elsewhere": "مكان آخر",
  "Ember": "Ember",
@@ -313,7 +314,7 @@
  "Grouping / content group": "التجميع / مجموعة المحتوى",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "تتم مزامنة المجموعات والألبومات الموجودة في مجلد النسخ الاحتياطي مع التطبيق. الألبوم هو أي مجلد يحتوي على",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "سلّم ألبوماتك وموجهاتك إلى وكيل ذكاء اصطناعي عبر مجلد، واقرأ ملاحظاته",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "سلّم ألبوماتك وملخصاتك وموجهاتك إلى وكيل عبر مجلد على هذا الجهاز — CoworkSyncHub أو Claude Desktop أو شخص — وستعود ملاحظاته إلى هنا. لا يُرفع شيء، ولا",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "سلّم ألبوماتك وملخصاتك وموجّهاتك إلى ذكاء اصطناعي عبر مجلدك السحابي الخاص (Google Drive حاليًا). مشغّل الذكاء الاصطناعي على حاسوبك يجيب هناك، وتعود ملاحظاته إلى هنا. يحتوي الطلب على عناوين ألبوماتك والموجّهات وكلمات الأغاني كنص؛ لا يُرسل أي صوت.",
  "Hide stats": "إخفاء الإحصاءات",
  "Hide": "إخفاء",
  "How ElevenLabs described the current audio": "كيف وصف ElevenLabs الصوت الحالي",
@@ -377,7 +378,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — أفضل جودة",
  "Music Studio": "Music Studio",
  "Music model": "نموذج الموسيقى",
- "Music v1 — deprecated": "Music v1 — مهمل",
+ "Music v1 — being removed": "Music v1 — قيد الإزالة",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — الأحدث / الأفضل جودة",
  "Name (5+ characters)": "الاسم (5 أحرف أو أكثر)",
@@ -636,6 +637,7 @@
  "This attachment's content isn't in the browser store.": "محتوى هذا المرفق غير موجود في مخزن المتصفح.",
  "This browser has no folder access — use Chrome or Edge.": "لا يملك هذا المتصفح وصولًا إلى المجلدات — استخدم Chrome أو Edge.",
  "This is written to": "يُكتب هذا في",
+ "This kind of track ({type}) cannot be generated": "لا يمكن توليد هذا النوع من المقاطع ({type})",
  "Tick something and choose where it goes.": "حدّد شيئًا واختر وجهته.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "تبقى الألبومات المحددة على الجهاز كمقاطع موسومة + قائمة تشغيل؛ وإلغاء التحديد يزيلها من الجهاز عند التطبيق (نسخة المكتبة لا تُمسّ). لا تُزال إلا المجلدات التي نشرها التطبيق (وفيها .m3u).",
  "Title / prompt contains": "العنوان / الموجه يحتوي على",
@@ -701,8 +703,6 @@
  "album was deleted": "حُذف الألبوم",
  "album": "ألبوم",
  "album.json has no tracks[] array": "لا يحتوي album.json على مصفوفة tracks[]",
- "and": "و",
- "are written, so this never collides with the": "تُكتب، فلا يتعارض هذا أبدًا مع",
  "as": "كـ",
  "audio not found": "الصوت غير موجود",
  "auto": "تلقائي",
@@ -736,7 +736,6 @@
  "from {n2} rated songs": "من {n2} أغنية مقيَّمة",
  "gap": "فجوة",
  "hand": "يدوي",
- "hand-off.": "التسليم.",
  "high": "عالٍ",
  "hold section lengths strictly": "حافظ على أطوال الأقسام بصرامة",
  "ignore": "تجاهل",
@@ -815,6 +814,7 @@
   "many": "{localeString} حرف · {n} مقطعًا",
   "other": "{localeString} حرف · {n} مقطع"
  },
+ "{name} is not an audio file": "{name} ليس ملفًا صوتيًا",
  "{n} after this · {count} total": "{n} بعد هذا · {count} إجمالًا",
  "{n} album|{n} albums": {
   "zero": "{n} ألبوم",
@@ -839,6 +839,14 @@
   "few": "أُضيفت {n} ملفات إلى “{title}”",
   "many": "أُضيف {n} ملفًا إلى “{title}”",
   "other": "أُضيف {n} ملف إلى “{title}”"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "zero": "لم يُتخطَّ أي ملف",
+  "one": "تم تخطي ملف واحد: ليس صوتًا أو كبير جدًا",
+  "two": "تم تخطي ملفين: ليسا صوتًا أو كبيران جدًا",
+  "few": "تم تخطي {n} ملفات: ليست صوتًا أو كبيرة جدًا",
+  "many": "تم تخطي {n} ملفًا: ليست صوتًا أو كبيرة جدًا",
+  "other": "تم تخطي {n} ملف: ليست صوتًا أو كبيرة جدًا"
  },
  "{n} matching song|{n} matching songs": {
   "zero": "لا أغاني مطابقة",

@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-12-23",
+  "items": [
+   "Your ElevenLabs key is no longer written into backup files. Backups made before today still contain it: keep those files private, or replace the key at ElevenLabs.",
+   "Files found in an album folder are checked before they are imported; anything that is not audio is skipped and you are told.",
+   "A track of an unknown kind can no longer be sent to paid speech by mistake.",
+   "Songs pinned to Music v1 now carry a warning: ElevenLabs removes that model on 2027-01-31.",
+   "HTML attachments show without running their scripts, and the cowork note now says where its files go (your own cloud folder)."
+  ]
+ },
+ {
   "date": "2026-12-12",
   "items": [
    "A tidier desktop. The album list on the left shows every name in full, sorted like the folders on disk; right-click (or ⋯) to rename, move, duplicate or delete, drag an album or group onto another group to move it, and press F2 to rename in place.",

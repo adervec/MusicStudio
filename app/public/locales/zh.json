@@ -217,6 +217,7 @@
  "ElevenLabs error {status}": "ElevenLabs 错误 {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs 会聆听这首歌并返回其计划——段落、风格、歌词。在你对新曲目按下“生成”之前，不会生成任何内容（不消耗音乐积分）。",
  "ElevenLabs rate limit / quota reached.": "已达到 ElevenLabs 速率限制 / 配额。",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs 将于 {date} 移除 Music v1。仍固定使用它的歌曲之后会失败：请改为“最新”。",
  "ElevenLabs returned no audio.": "ElevenLabs 未返回音频。",
  "Elsewhere": "其他位置",
  "Ember": "琥珀",
@@ -278,7 +279,7 @@
  "Grouping / content group": "分组 / 内容分组",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "在备份文件夹中发现的分组和专辑会同步到应用中。任何包含",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "通过文件夹把你的专辑和提示词交给 AI 代理，并读回它的笔记",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "通过此设备上的文件夹，把你的专辑、简介和提示词交给代理——CoworkSyncHub、Claude Desktop 或真人——它的笔记会回到这里。不会上传任何内容，并且只有",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "通过你自己的私人云端文件夹（目前为 Google Drive）把专辑、简报和提示词交给 AI。你电脑上的 AI 运行器在那里作答，笔记会回到这里。请求以文本形式包含专辑标题、提示词和歌词；不会发送音频。",
  "Hide stats": "隐藏统计",
  "Hide": "隐藏",
  "How ElevenLabs described the current audio": "ElevenLabs 如何描述当前音频",
@@ -342,7 +343,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — 质量最佳",
  "Music Studio": "Music Studio",
  "Music model": "音乐模型",
- "Music v1 — deprecated": "Music v1 — 已弃用",
+ "Music v1 — being removed": "Music v1 — 即将移除",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — 最新 / 质量最佳",
  "Name (5+ characters)": "名称（5 个以上字符）",
@@ -586,6 +587,7 @@
  "This attachment's content isn't in the browser store.": "此附件的内容不在浏览器存储中。",
  "This browser has no folder access — use Chrome or Edge.": "此浏览器没有文件夹访问权限——请使用 Chrome 或 Edge。",
  "This is written to": "写入到",
+ "This kind of track ({type}) cannot be generated": "这种音轨（{type}）无法生成",
  "Tick something and choose where it goes.": "请勾选内容并选择去向。",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "勾选的专辑会作为带标签的曲目加播放列表保留在设备上；取消勾选后，点击应用会将其从设备移除（曲库中的副本不受影响）。只会移除由应用发布的文件夹（含 .m3u）。",
  "Title / prompt contains": "标题 / 提示词包含",
@@ -651,8 +653,6 @@
  "album was deleted": "专辑已被删除",
  "album": "专辑",
  "album.json has no tracks[] array": "album.json 没有 tracks[] 数组",
- "and": "和",
- "are written, so this never collides with the": "会被写入，因此不会与",
  "as": "作为",
  "audio not found": "未找到音频",
  "auto": "自动",
@@ -686,7 +686,6 @@
  "from {n2} rated songs": "来自 {n2} 首已评分的歌曲",
  "gap": "空缺",
  "hand": "手动",
- "hand-off.": "交接。",
  "high": "高",
  "hold section lengths strictly": "严格保持段落长度",
  "ignore": "忽略",
@@ -760,6 +759,7 @@
  "{localeString} chars · {n} clip|{localeString} chars · {n} clips": {
   "other": "{localeString} 字符 · {n} 个片段"
  },
+ "{name} is not an audio file": "{name} 不是音频文件",
  "{n} after this · {count} total": "此后还有 {n} 首 · 共 {count} 首",
  "{n} album|{n} albums": {
   "other": "{n} 个专辑"
@@ -769,6 +769,9 @@
  },
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "other": "已向“{title}”添加 {n} 个文件"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "other": "已跳过 {n} 个文件：不是音频或过大"
  },
  "{n} matching song|{n} matching songs": {
   "other": "{n} 首匹配的歌曲"

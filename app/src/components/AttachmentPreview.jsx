@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getAttachment } from '../state/db.js';
 import { download } from '../backup/fs.js';
 import { renderMarkdown, parseCsv } from '../album/markdown.js';
+import { isPdf } from '../audio/sniff.js';
 import { t, fmtNum } from '../i18n.js';
 
 const fmtSize = (n) => (n >= 1e6 ? fmtNum(n / 1e6, 1) + ' MB' : n >= 1e3 ? fmtNum(Math.round(n / 1e3), 0) + ' KB' : fmtNum(n || 0, 0) + ' B');
@@ -38,7 +39,7 @@ hr{border:0;border-top:1px solid ${v('--line')};margin:1.2em 0}a{color:${v('--ac
 const HAS_SOURCE = new Set(['html', 'md', 'json', 'csv', 'svg']);
 
 // Inline preview of one album attachment, styled the way the file means to look: HTML renders as a
-// page (sandboxed: its scripts run, but with no access to this app, its storage or your API key),
+// page (sandboxed, and its scripts do not run: the page's security policy allows no inline script),
 // Markdown/JSON/CSV get rich views with a Source toggle, media plays natively. Toolbar: fullscreen,
 // download.
 export default function AttachmentPreview({ a }) {
@@ -52,9 +53,11 @@ export default function AttachmentPreview({ a }) {
       if (!live) return;
       if (!rec) return setSt({ missing: true });
       const blob = rec.kind === 'note' ? new Blob([rec.text || ''], { type: 'text/markdown' }) : rec.blob;
-      const kind = rec.kind === 'note' ? 'md' : kindOf(a.name || '', blob?.type || a.mime || '');
+      let kind = rec.kind === 'note' ? 'md' : kindOf(a.name || '', blob?.type || a.mime || '');
       const text = ['html', 'md', 'json', 'csv', 'svg', 'text'].includes(kind) ? await blob.text() : null;
-      if (['image', 'svg', 'audio', 'video', 'pdf'].includes(kind)) url = URL.createObjectURL(blob);
+      // A frame runs whatever its blob's type says it is, so a PDF is only framed when its bytes are a PDF.
+      if (kind === 'pdf' && !(await isPdf(blob))) kind = 'other';
+      if (['image', 'svg', 'audio', 'video', 'pdf'].includes(kind)) url = URL.createObjectURL(kind === 'pdf' ? new Blob([blob], { type: 'application/pdf' }) : blob);
       if (live) setSt({ kind, text, url, blob });
     })();
     return () => { live = false; if (url) URL.revokeObjectURL(url); };

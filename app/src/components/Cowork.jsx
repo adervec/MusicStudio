@@ -5,14 +5,13 @@ import { t } from '../i18n.js';
 
 // The maker's shared cowork panel: the same component every app in the stable shows, so the
 // AI hand-off looks and behaves identically here, in GymTracker, in the portal and in
-// CoworkSyncHub. It runs in "fs mode" — it owns a folder you pick, writes the request into it
-// and reads the reply back. Injected at runtime the way drive.js loads Google's client, so the
+// CoworkSyncHub. It writes the request into the reader's own cloud folder (appFont.cloud) and reads
+// the reply the AI runner leaves there. Injected at runtime the way drive.js loads Google's client, so the
 // app still starts if it cannot be fetched.
 //
 // This is deliberately NOT the album.json channel. That one is a design hand-off an agent
 // *writes* (see AGENT.md); this one is read-only advice about the albums you already have, so
-// the two can never race on the same file. Point it at any scratch folder, or at the backup
-// folder — it only ever touches cowork.json and coach/.
+// the two can never race on the same file.
 const COWORK_JS = 'https://adervec.github.io/cowork.js';
 
 function loadCowork() {
@@ -137,9 +136,9 @@ export default function Cowork({ projects, groups, onClose }) {
 
   return (
     <Dialog title={t('AI cowork sync')} onClose={onClose} width={640}>
-      <p className="note">{t('Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only')}{' '}<code>cowork.json</code>{' '}{t('and')}{' '}<code>coach/</code>{' '}{t('are written, so this never collides with the')}{' '}<code>album.json</code>{' '}{t('hand-off.')}</p>
+      <p className="note">{t('Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.')}</p>
       <div ref={host} />
-      {reply && <pre className="note" style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{reply}</pre>}
+      {reply && <pre className="note" data-clamp style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{reply}</pre>}
     </Dialog>
   );
 }

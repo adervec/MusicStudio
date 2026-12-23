@@ -223,6 +223,7 @@
  "ElevenLabs error {status}": "خطای ElevenLabs {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs به آهنگ گوش می‌دهد و طرح آن را برمی‌گرداند — بخش‌ها، سبک‌ها، متن ترانه. تا زمانی که روی ترک‌های جدید «تولید» را نزنید چیزی تولید نمی‌شود (اعتبار موسیقی مصرف نمی‌شود).",
  "ElevenLabs rate limit / quota reached.": "به محدودیت نرخ / سهمیهٔ ElevenLabs رسیدید.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs در تاریخ {date} مدل Music v1 را حذف می‌کند. آهنگ‌هایی که هنوز به آن سنجاق شده‌اند پس از آن ناموفق خواهند بود: آن‌ها را به «جدیدترین» تغییر دهید.",
  "ElevenLabs returned no audio.": "ElevenLabs صدایی برنگرداند.",
  "Elsewhere": "جای دیگر",
  "Ember": "Ember",
@@ -285,7 +286,7 @@
  "Grouping / content group": "گروه‌بندی / گروه محتوا",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "گروه‌ها و آلبوم‌های یافت‌شده در پوشهٔ پشتیبان با برنامه همگام می‌شوند. هر پوشه‌ای که شامل یک فایل",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "آلبوم‌ها و پرامپت‌هایتان را از طریق یک پوشه به یک عامل هوش مصنوعی بدهید و یادداشت‌هایش را بخوانید",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "آلبوم‌ها، خلاصه‌ها و پرامپت‌هایتان را از طریق پوشه‌ای در این دستگاه به یک عامل بدهید — CoworkSyncHub، Claude Desktop یا یک فرد — و یادداشت‌هایش به اینجا برمی‌گردد. چیزی آپلود نمی‌شود و فقط",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "آلبوم‌ها، خلاصه‌ها و پرامپت‌های خود را از راه پوشهٔ ابری خصوصی خودتان (امروز Google Drive) به هوش مصنوعی بسپارید. اجراکنندهٔ هوش مصنوعی روی رایانهٔ شما همان‌جا پاسخ می‌دهد و یادداشت‌هایش به این‌جا برمی‌گردد. درخواست شامل عنوان آلبوم‌ها، پرامپت‌ها و متن ترانه‌ها به‌صورت متن است؛ هیچ صدایی فرستاده نمی‌شود.",
  "Hide stats": "پنهان‌کردن آمار",
  "Hide": "پنهان",
  "How ElevenLabs described the current audio": "ElevenLabs صدای فعلی را چگونه توصیف کرد",
@@ -349,7 +350,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — بهترین کیفیت",
  "Music Studio": "Music Studio",
  "Music model": "مدل موسیقی",
- "Music v1 — deprecated": "Music v1 — منسوخ",
+ "Music v1 — being removed": "Music v1 — در حال حذف",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — جدیدترین / بهترین کیفیت",
  "Name (5+ characters)": "نام (حداقل ۵ نویسه)",
@@ -596,6 +597,7 @@
  "This attachment's content isn't in the browser store.": "محتوای این پیوست در ذخیره‌گاه مرورگر نیست.",
  "This browser has no folder access — use Chrome or Edge.": "این مرورگر دسترسی به پوشه ندارد — از Chrome یا Edge استفاده کنید.",
  "This is written to": "این نوشته می‌شود در",
+ "This kind of track ({type}) cannot be generated": "این نوع قطعه ({type}) قابل تولید نیست",
  "Tick something and choose where it goes.": "چیزی را علامت بزنید و مقصدش را انتخاب کنید.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "آلبوم‌های علامت‌خورده روی دستگاه به‌صورت ترک‌های دارای برچسب + فهرست پخش نگه داشته می‌شوند؛ برداشتن علامت هنگام اعمال، آن‌ها را از دستگاه حذف می‌کند (نسخهٔ کتابخانه دست‌نخورده می‌ماند). فقط پوشه‌های منتشرشده توسط برنامه (دارای .m3u) حذف می‌شوند.",
  "Title / prompt contains": "عنوان / پرامپت شامل",
@@ -661,8 +663,6 @@
  "album was deleted": "آلبوم حذف شد",
  "album": "آلبوم",
  "album.json has no tracks[] array": "album.json آرایهٔ tracks[] ندارد",
- "and": "و",
- "are written, so this never collides with the": "نوشته می‌شوند، پس هرگز با",
  "as": "به‌صورت",
  "audio not found": "صدا پیدا نشد",
  "auto": "خودکار",
@@ -696,7 +696,6 @@
  "from {n2} rated songs": "از {n2} آهنگ امتیازدار",
  "gap": "جای خالی",
  "hand": "دستی",
- "hand-off.": "تحویل.",
  "high": "زیاد",
  "hold section lengths strictly": "طول بخش‌ها را دقیقاً حفظ کن",
  "ignore": "نادیده بگیر",
@@ -771,6 +770,7 @@
   "one": "{localeString} نویسه · {n} کلیپ",
   "other": "{localeString} نویسه · {n} کلیپ"
  },
+ "{name} is not an audio file": "{name} فایل صوتی نیست",
  "{n} after this · {count} total": "{n} بعد از این · مجموعاً {count}",
  "{n} album|{n} albums": {
   "one": "{n} آلبوم",
@@ -783,6 +783,10 @@
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "one": "{n} فایل به «{title}» افزوده شد",
   "other": "{n} فایل به «{title}» افزوده شد"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n} فایل نادیده گرفته شد: صوتی نیست یا بیش از حد بزرگ است",
+  "other": "{n} فایل نادیده گرفته شد: صوتی نیستند یا بیش از حد بزرگ‌اند"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n} آهنگ مطابق",

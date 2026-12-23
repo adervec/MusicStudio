@@ -223,6 +223,7 @@
  "ElevenLabs error {status}": "ElevenLabs-Fehler {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs hört den Song an und liefert dessen Plan — Abschnitte, Stile, Text. Es wird nichts generiert (keine Musik-Credits), bis Sie bei den neuen Tracks auf Generieren klicken.",
  "ElevenLabs rate limit / quota reached.": "ElevenLabs-Ratenlimit / Kontingent erreicht.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs entfernt Music v1 am {date}. Songs, die noch darauf festgelegt sind, schlagen danach fehl: Stelle sie auf Neueste um.",
  "ElevenLabs returned no audio.": "ElevenLabs hat kein Audio zurückgegeben.",
  "Elsewhere": "Anderswo",
  "Ember": "Glut",
@@ -285,7 +286,7 @@
  "Grouping / content group": "Gruppierung / Inhaltsgruppe",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "Im Sicherungsordner gefundene Gruppen und Alben werden in die App synchronisiert. Ein Album ist jeder Ordner, der eine",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "Übergeben Sie Ihre Alben und Prompts über einen Ordner an einen KI-Agenten und lesen Sie dessen Notizen zurück",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "Übergeben Sie Ihre Alben, Briefings und Prompts über einen Ordner auf diesem Gerät an einen Agenten — CoworkSyncHub, Claude Desktop oder eine Person — und dessen Notizen kommen hierher zurück. Es wird nichts hochgeladen, und nur",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "Übergib Alben, Briefings und Prompts an eine KI über deinen eigenen privaten Cloud-Ordner (derzeit Google Drive). Der KI-Runner auf deinem Computer antwortet dort, und seine Notizen kommen hierher zurück. Die Anfrage enthält Albumtitel, Prompts und Liedtexte als Text; es wird kein Audio gesendet.",
  "Hide stats": "Statistik ausblenden",
  "Hide": "Ausblenden",
  "How ElevenLabs described the current audio": "Wie ElevenLabs das aktuelle Audio beschrieben hat",
@@ -349,7 +350,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — beste Qualität",
  "Music Studio": "Music Studio",
  "Music model": "Musikmodell",
- "Music v1 — deprecated": "Music v1 — veraltet",
+ "Music v1 — being removed": "Music v1 — wird entfernt",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — neueste / beste Qualität",
  "Name (5+ characters)": "Name (mind. 5 Zeichen)",
@@ -596,6 +597,7 @@
  "This attachment's content isn't in the browser store.": "Der Inhalt dieses Anhangs befindet sich nicht im Browserspeicher.",
  "This browser has no folder access — use Chrome or Edge.": "Dieser Browser hat keinen Ordnerzugriff — verwenden Sie Chrome oder Edge.",
  "This is written to": "Das wird geschrieben nach",
+ "This kind of track ({type}) cannot be generated": "Diese Art von Track ({type}) kann nicht erzeugt werden",
  "Tick something and choose where it goes.": "Wählen Sie etwas aus und bestimmen Sie, wohin es geht.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "Ausgewählte Alben bleiben als getaggte Tracks + Playlist auf dem Gerät; wenn Sie die Auswahl aufheben, werden sie beim Anwenden vom Gerät entfernt (die Kopie in der Bibliothek bleibt unberührt). Es werden nur von der App veröffentlichte Ordner (mit .m3u) entfernt.",
  "Title / prompt contains": "Titel / Prompt enthält",
@@ -661,8 +663,6 @@
  "album was deleted": "Album wurde gelöscht",
  "album": "Album",
  "album.json has no tracks[] array": "album.json hat kein tracks[]-Array",
- "and": "und",
- "are written, so this never collides with the": "werden geschrieben, damit es nie mit dem",
  "as": "als",
  "audio not found": "Audio nicht gefunden",
  "auto": "auto",
@@ -696,7 +696,6 @@
  "from {n2} rated songs": "aus {n2} bewerteten Songs",
  "gap": "Lücke",
  "hand": "manuell",
- "hand-off.": "Übergabe.",
  "high": "hoch",
  "hold section lengths strictly": "Abschnittslängen strikt einhalten",
  "ignore": "ignorieren",
@@ -771,6 +770,7 @@
   "one": "{localeString} Zeichen · {n} Clip",
   "other": "{localeString} Zeichen · {n} Clips"
  },
+ "{name} is not an audio file": "{name} ist keine Audiodatei",
  "{n} after this · {count} total": "{n} danach · {count} insgesamt",
  "{n} album|{n} albums": {
   "one": "{n} Album",
@@ -783,6 +783,10 @@
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "one": "{n} Datei zu „{title}” hinzugefügt",
   "other": "{n} Dateien zu „{title}” hinzugefügt"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n} Datei übersprungen: kein Audio oder zu groß",
+  "other": "{n} Dateien übersprungen: kein Audio oder zu groß"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n} passender Song",

@@ -235,6 +235,7 @@
  "ElevenLabs error {status}": "Помилка ElevenLabs {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs слухає пісню й повертає її план — секції, стилі, текст. Нічого не створюється (музичні кредити не витрачаються), доки ви не натиснете «Створити» для нових треків.",
  "ElevenLabs rate limit / quota reached.": "Досягнуто ліміт запитів / квоту ElevenLabs.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs вилучає Music v1 {date}. Пісні, які досі закріплені за нею, після цього не створюватимуться: перемкніть їх на «Найновіша».",
  "ElevenLabs returned no audio.": "ElevenLabs не повернув аудіо.",
  "Elsewhere": "Деінде",
  "Ember": "Жар",
@@ -299,7 +300,7 @@
  "Grouping / content group": "Групування / група вмісту",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "Групи й альбоми, знайдені в папці резервної копії, синхронізуються із застосунком. Альбом — це будь-яка папка, що містить",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "Передайте свої альбоми й промпти AI-агентові через папку та читайте його нотатки у відповідь",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "Передайте свої альбоми, брифи й промпти агентові через папку на цьому пристрої — CoworkSyncHub, Claude Desktop або людині — і його нотатки повернуться сюди. Нічого не завантажується, і лише",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "Передайте альбоми, брифи та промпти ШІ через власну приватну хмарну теку (сьогодні це Google Drive). ШІ-виконавець на вашому комп'ютері відповідає там, а його нотатки повертаються сюди. Запит містить назви альбомів, промпти й тексти пісень як текст; аудіо не надсилається.",
  "Hide stats": "Сховати статистику",
  "Hide": "Сховати",
  "How ElevenLabs described the current audio": "Як ElevenLabs описав поточне аудіо",
@@ -363,7 +364,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — найкраща якість",
  "Music Studio": "Music Studio",
  "Music model": "Музична модель",
- "Music v1 — deprecated": "Music v1 — застаріла",
+ "Music v1 — being removed": "Music v1 — вилучається",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — найновіша / найкраща якість",
  "Name (5+ characters)": "Назва (5+ символів)",
@@ -616,6 +617,7 @@
  "This attachment's content isn't in the browser store.": "Вміст цього вкладення відсутній у сховищі браузера.",
  "This browser has no folder access — use Chrome or Edge.": "Цей браузер не має доступу до папок — скористайтеся Chrome або Edge.",
  "This is written to": "Це записується в",
+ "This kind of track ({type}) cannot be generated": "Цей тип доріжки ({type}) не можна згенерувати",
  "Tick something and choose where it goes.": "Щось позначте й виберіть, куди це піде.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "Позначені альбоми зберігаються на пристрої як треки з тегами та плейлист; зняття позначки видаляє їх із пристрою після «Застосувати» (копія в бібліотеці не змінюється). Видаляються лише папки, опубліковані застосунком (з .m3u).",
  "Title / prompt contains": "Назва / промпт містить",
@@ -681,8 +683,6 @@
  "album was deleted": "альбом було видалено",
  "album": "альбом",
  "album.json has no tracks[] array": "В album.json немає масиву tracks[]",
- "and": "і",
- "are written, so this never collides with the": "записуються, тому це ніколи не конфліктує з",
  "as": "як",
  "audio not found": "аудіо не знайдено",
  "auto": "авто",
@@ -716,7 +716,6 @@
  "from {n2} rated songs": "з {n2} оцінених пісень",
  "gap": "пропуск",
  "hand": "вручну",
- "hand-off.": "передача.",
  "high": "високо",
  "hold section lengths strictly": "суворо тримати тривалість секцій",
  "ignore": "ігнорувати",
@@ -793,6 +792,7 @@
   "many": "{localeString} симв. · {n} кліпів",
   "other": "{localeString} симв. · {n} кліпу"
  },
+ "{name} is not an audio file": "{name} не є аудіофайлом",
  "{n} after this · {count} total": "Ще {n} після цього · усього {count}",
  "{n} album|{n} albums": {
   "one": "{n} альбом",
@@ -811,6 +811,12 @@
   "few": "{n} файли додано до «{title}»",
   "many": "{n} файлів додано до «{title}»",
   "other": "{n} файлу додано до «{title}»"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n} файл пропущено: не аудіо або завеликий",
+  "few": "{n} файли пропущено: не аудіо або завеликі",
+  "many": "{n} файлів пропущено: не аудіо або завеликі",
+  "other": "{n} файлу пропущено: не аудіо або завеликі"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n} відповідна пісня",

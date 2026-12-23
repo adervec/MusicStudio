@@ -648,4 +648,25 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   assert.equal(restoreItems(L4, [L4[1]], ORD).length, 4, 'an item that is already back is not doubled');
 }
 
+// Step 0 safety: files are judged by their bytes; an unknown track type never becomes generatable;
+// a take keeps its word timings.
+{
+  const { sniffAudio } = await import('./sniff.js');
+  const { takeToRep, repAsTake } = await import('../album/takes.js');
+  const B = (...x) => Uint8Array.from(x.flatMap((v) => (typeof v === 'string' ? [...v].map((c) => c.charCodeAt(0)) : [v])));
+  assert.equal(sniffAudio(B('ID3', 3, 0, 0)), 'audio/mpeg');
+  assert.equal(sniffAudio(B(0, 0, 0xff, 0xfb, 0x90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), 'audio/mpeg', 'zero padding before the first frame');
+  assert.equal(sniffAudio(B('RIFF', 0, 0, 0, 0, 'WAVE')), 'audio/wav');
+  assert.equal(sniffAudio(B(0, 0, 0, 0x20, 'ftypM4A ')), 'audio/mp4');
+  assert.equal(sniffAudio(B(0xff, 0xf1, 0x50, 0x80)), 'audio/aac');
+  assert.equal(sniffAudio(B('<!doctype html><script>')), null, 'HTML named .mp3 is not audio');
+  assert.equal(sniffAudio(B('<svg xmlns="http://www.w3.org/2000/svg">')), null);
+  assert.equal(sniffAudio(B('RIFF', 0, 0, 0, 0, 'WEBP')), null, 'a picture is not audio');
+  const m = mergeSkeleton({ tracks: [] }, { tracks: [{ id: 'a', type: 'image', title: 'x', text: 'hi', voiceId: 'v' }, { id: 'b', type: 'dialog' }, { id: 'c' }] });
+  assert.deepEqual(m.tracks.map((x) => x.type), ['upload', 'dialog', 'music'], 'an unknown type is parked as upload, never speech');
+  const words = [{ word: 'la', start_ms: 0, end_ms: 100 }];
+  assert.deepEqual(takeToRep({ id: 'k', clipId: 'c', words }).words, words);
+  assert.deepEqual(repAsTake({ clipId: 'c', words }).words, words);
+}
+
 console.log('ok — wav/pricing/skeleton/path/import/edits/gaps/playlists/backup/paste/sync/catalog/library/markdown/tree self-check passed');

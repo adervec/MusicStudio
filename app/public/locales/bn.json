@@ -223,6 +223,7 @@
  "ElevenLabs error {status}": "ElevenLabs ত্রুটি {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs গানটি শুনে তার প্ল্যান ফেরত দেয় — অংশ, স্টাইল, লিরিক্স। নতুন ট্র্যাকে Generate চাপার আগে কিছুই তৈরি হয় না (কোনো সঙ্গীত ক্রেডিট খরচ হয় না)।",
  "ElevenLabs rate limit / quota reached.": "ElevenLabs-এর হার সীমা / কোটা শেষ।",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs {date} তারিখে Music v1 সরিয়ে দিচ্ছে। যে গানগুলো এখনও এতে পিন করা আছে সেগুলো এরপর ব্যর্থ হবে: সেগুলোকে সর্বশেষে বদলান।",
  "ElevenLabs returned no audio.": "ElevenLabs কোনো অডিও ফেরত দেয়নি।",
  "Elsewhere": "অন্যত্র",
  "Ember": "অঙ্গার",
@@ -285,7 +286,7 @@
  "Grouping / content group": "গ্রুপিং / কনটেন্ট গ্রুপ",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "ব্যাকআপ ফোল্ডারে পাওয়া গ্রুপ ও অ্যালবাম অ্যাপে সিঙ্ক হয়। অ্যালবাম হলো যেকোনো ফোল্ডার যাতে আছে",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "ফোল্ডারের মাধ্যমে আপনার অ্যালবাম ও প্রম্পট একটি AI এজেন্টকে দিন, আর তার নোট ফেরত পড়ুন",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "এই ডিভাইসের একটি ফোল্ডারের মাধ্যমে আপনার অ্যালবাম, ব্রিফ ও প্রম্পট একটি এজেন্টকে দিন — CoworkSyncHub, Claude Desktop বা কোনো মানুষ — আর তার নোট এখানে ফিরে আসে। কিছুই আপলোড হয় না, এবং শুধু",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "আপনার অ্যালবাম, ব্রিফ ও প্রম্পট নিজের ব্যক্তিগত ক্লাউড ফোল্ডারের (আজ Google Drive) মাধ্যমে AI-কে দিন। আপনার কম্পিউটারের AI রানার সেখানেই উত্তর দেয়, আর তার নোট এখানে ফিরে আসে। অনুরোধে অ্যালবামের শিরোনাম, প্রম্পট ও গানের কথা টেক্সট হিসেবে থাকে; কোনো অডিও পাঠানো হয় না।",
  "Hide stats": "পরিসংখ্যান লুকান",
  "Hide": "লুকান",
  "How ElevenLabs described the current audio": "ElevenLabs বর্তমান অডিওকে কীভাবে বর্ণনা করেছে",
@@ -349,7 +350,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — সেরা মান",
  "Music Studio": "Music Studio",
  "Music model": "সঙ্গীত মডেল",
- "Music v1 — deprecated": "Music v1 — অপ্রচলিত",
+ "Music v1 — being removed": "Music v1 — সরানো হচ্ছে",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — সর্বশেষ / সেরা মান",
  "Name (5+ characters)": "নাম (৫+ অক্ষর)",
@@ -596,6 +597,7 @@
  "This attachment's content isn't in the browser store.": "এই সংযুক্তির বিষয়বস্তু ব্রাউজার স্টোরে নেই।",
  "This browser has no folder access — use Chrome or Edge.": "এই ব্রাউজারে ফোল্ডার অ্যাক্সেস নেই — Chrome বা Edge ব্যবহার করুন।",
  "This is written to": "এটি লেখা হয়",
+ "This kind of track ({type}) cannot be generated": "এই ধরনের ট্র্যাক ({type}) তৈরি করা যায় না",
  "Tick something and choose where it goes.": "কিছু টিক দিন এবং কোথায় যাবে বেছে নিন।",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "টিক দেওয়া অ্যালবাম ডিভাইসে ট্যাগ করা ট্র্যাক + প্লেলিস্ট হিসেবে থাকে; টিক তুললে Apply-এ ডিভাইস থেকে সরে যায় (লাইব্রেরির কপিতে হাত পড়ে না)। শুধু অ্যাপ-প্রকাশিত ফোল্ডার (.m3u সহ) কখনও সরানো হয়।",
  "Title / prompt contains": "শিরোনাম / প্রম্পটে থাকে",
@@ -661,8 +663,6 @@
  "album was deleted": "অ্যালবাম মুছে ফেলা হয়েছে",
  "album": "অ্যালবাম",
  "album.json has no tracks[] array": "album.json-এ tracks[] অ্যারে নেই",
- "and": "এবং",
- "are written, so this never collides with the": "লেখা হয়, তাই এটি কখনও সংঘর্ষ করে না",
  "as": "হিসেবে",
  "audio not found": "অডিও পাওয়া যায়নি",
  "auto": "স্বয়ংক্রিয়",
@@ -696,7 +696,6 @@
  "from {n2} rated songs": "{n2}টি রেট করা গান থেকে",
  "gap": "গ্যাপ",
  "hand": "হাতে",
- "hand-off.": "হ্যান্ড-অফ।",
  "high": "উচ্চ",
  "hold section lengths strictly": "অংশের দৈর্ঘ্য কড়াভাবে ধরে রাখুন",
  "ignore": "উপেক্ষা করুন",
@@ -771,6 +770,7 @@
   "one": "{localeString} অক্ষর · {n}টি ক্লিপ",
   "other": "{localeString} অক্ষর · {n}টি ক্লিপ"
  },
+ "{name} is not an audio file": "{name} অডিও ফাইল নয়",
  "{n} after this · {count} total": "এরপর {n}টি · মোট {count}টি",
  "{n} album|{n} albums": {
   "one": "{n}টি অ্যালবাম",
@@ -783,6 +783,10 @@
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "one": "“{title}”-এ {n}টি ফাইল যোগ হয়েছে ",
   "other": "| “{title}”-এ {n}টি ফাইল যোগ হয়েছে"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n}টি ফাইল বাদ পড়েছে: অডিও নয়, বা খুব বড়",
+  "other": "{n}টি ফাইল বাদ পড়েছে: অডিও নয়, বা খুব বড়"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n}টি মিলে যাওয়া গান ",

@@ -223,6 +223,7 @@
  "ElevenLabs error {status}": "Eraro de ElevenLabs {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs aŭskultas la kanton kaj liveras ĝian planon — sekciojn, stilojn, tekston. Nenio estas generita (neniuj muzikaj kreditoj) ĝis vi premas Generi ĉe la novaj trakoj.",
  "ElevenLabs rate limit / quota reached.": "Atingita limo / kvoto de ElevenLabs.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs forigos Music v1 je {date}. Kantoj ankoraŭ alpinglitaj al ĝi poste malsukcesos: ŝanĝu ilin al Plej nova.",
  "ElevenLabs returned no audio.": "ElevenLabs ne liveris sonon.",
  "Elsewhere": "Aliloke",
  "Ember": "Brasero",
@@ -285,7 +286,7 @@
  "Grouping / content group": "Grupigo / enhava grupo",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "Grupoj kaj albumoj trovitaj en la savkopia dosierujo sinkroniĝas en la aplikaĵon. Albumo estas ĉiu dosierujo enhavanta",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "Transdonu viajn albumojn kaj promptojn al AI-agento per dosierujo, kaj legu ĝiajn notojn reen",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "Transdonu viajn albumojn, resumojn kaj promptojn al agento per dosierujo sur ĉi tiu aparato — CoworkSyncHub, Claude Desktop aŭ homo — kaj ĝiaj notoj revenas ĉi tien. Nenio estas alŝutata, kaj nur",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "Transdonu viajn albumojn, resumojn kaj promptojn al AI per via propra privata nuba dosierujo (hodiaŭ Google Drive). La AI-rulilo en via komputilo respondas tie, kaj ĝiaj notoj revenas ĉi tien. La peto enhavas albumtitolojn, promptojn kaj kantotekstojn kiel tekston; neniu sono estas sendata.",
  "Hide stats": "Kaŝi statistikojn",
  "Hide": "Kaŝi",
  "How ElevenLabs described the current audio": "Kiel ElevenLabs priskribis la nunan sonon",
@@ -349,7 +350,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — plej bona kvalito",
  "Music Studio": "Music Studio",
  "Music model": "Muzika modelo",
- "Music v1 — deprecated": "Music v1 — evitinda",
+ "Music v1 — being removed": "Music v1 — forigata",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — plej nova / plej bona kvalito",
  "Name (5+ characters)": "Nomo (5+ signoj)",
@@ -596,6 +597,7 @@
  "This attachment's content isn't in the browser store.": "La enhavo de ĉi tiu aldonaĵo ne estas en la retumila konservejo.",
  "This browser has no folder access — use Chrome or Edge.": "Ĉi tiu retumilo ne havas aliron al dosierujoj — uzu Chrome aŭ Edge.",
  "This is written to": "Ĉi tio estas skribita al",
+ "This kind of track ({type}) cannot be generated": "Ĉi tiu speco de trako ({type}) ne povas esti generita",
  "Tick something and choose where it goes.": "Marku ion kaj elektu, kien ĝi iru.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "Markitaj albumoj restas sur la aparato kiel etikeditaj trakoj + ludlisto; malmarki forigas ilin el la aparato je Apliki (la biblioteka kopio ne estas tuŝita). Nur aplikaĵ-publikigitaj dosierujoj (kun .m3u) iam estas forigitaj.",
  "Title / prompt contains": "Titolo / prompto enhavas",
@@ -661,8 +663,6 @@
  "album was deleted": "la albumo estis forigita",
  "album": "albumo",
  "album.json has no tracks[] array": "album.json ne havas tabelon tracks[]",
- "and": "kaj",
- "are written, so this never collides with the": "estas skribitaj, do ĉi tio neniam konfliktas kun la",
  "as": "kiel",
  "audio not found": "sono ne trovita",
  "auto": "aŭtomate",
@@ -696,7 +696,6 @@
  "from {n2} rated songs": "el {n2} taksitaj kantoj",
  "gap": "manko",
  "hand": "mane",
- "hand-off.": "transdono.",
  "high": "alta",
  "hold section lengths strictly": "teni sekciajn longojn strikte",
  "ignore": "ignori",
@@ -771,6 +770,7 @@
   "one": "{localeString} signoj · {n} klipo",
   "other": "{localeString} signoj · {n} klipoj"
  },
+ "{name} is not an audio file": "{name} ne estas sondosiero",
  "{n} after this · {count} total": "{n} post ĉi tiu · {count} entute",
  "{n} album|{n} albums": {
   "one": "{n} albumo",
@@ -783,6 +783,10 @@
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "one": "{n} dosiero aldonita al “{title}”",
   "other": "{n} dosieroj aldonitaj al “{title}”"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n} dosiero preterlasita: ne sono, aŭ tro granda",
+  "other": "{n} dosieroj preterlasitaj: ne sono, aŭ tro grandaj"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n} kongrua kanto",

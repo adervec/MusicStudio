@@ -5,7 +5,7 @@ import { musicCost, ttsCost } from '../state/pricing.js';
 import { planMs } from '../api/music.js';
 import { t } from '../i18n.js';
 
-const AUDIO = ['clipId', 'durationMs', 'sizeBytes', 'mime', 'backupFile', 'seed', 'songId', 'qc', 'lrc'];
+const AUDIO = ['clipId', 'durationMs', 'sizeBytes', 'mime', 'backupFile', 'seed', 'songId', 'qc', 'lrc', 'words'];
 
 // take → the fields it sets on the track when chosen.
 export function takeToRep(k) {

@@ -223,6 +223,7 @@
  "ElevenLabs error {status}": "ElevenLabs کی خرابی {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs گانا سنتا ہے اور اس کا پلان لوٹاتا ہے — حصے، اسٹائلز، بول۔ جب تک آپ نئے ٹریکس پر بنائیں نہ دبائیں کچھ نہیں بنتا (کوئی میوزک کریڈٹ خرچ نہیں ہوتا)۔",
  "ElevenLabs rate limit / quota reached.": "ElevenLabs کی شرح کی حد / کوٹہ پورا ہو گیا۔",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs {date} کو Music v1 ہٹا رہا ہے۔ جو گانے اب بھی اس پر پِن ہیں وہ اس کے بعد ناکام ہوں گے: انہیں تازہ ترین پر بدل دیں۔",
  "ElevenLabs returned no audio.": "ElevenLabs نے کوئی آڈیو نہیں لوٹایا۔",
  "Elsewhere": "کہیں اور",
  "Ember": "انگارہ",
@@ -285,7 +286,7 @@
  "Grouping / content group": "گروپنگ / مواد کا گروپ",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "بیک اپ فولڈر میں ملنے والے گروپس اور البمز ایپ میں سنک ہو جاتے ہیں۔ البم وہ کوئی بھی فولڈر ہے جس میں",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "اپنے البمز اور پرامپٹس فولڈر کے ذریعے AI ایجنٹ کو دیں، اور اس کے نوٹس واپس پڑھیں",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "اپنے البمز، بریفس اور پرامپٹس اس ڈیوائس کے فولڈر کے ذریعے ایجنٹ کو دیں — CoworkSyncHub، Claude Desktop یا کوئی شخص — اور اس کے نوٹس یہاں واپس آتے ہیں۔ کچھ اپ لوڈ نہیں ہوتا، اور صرف",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "اپنے البم، بریف اور پرامپٹ اپنے نجی کلاؤڈ فولڈر (آج Google Drive) کے ذریعے AI کے حوالے کریں۔ آپ کے کمپیوٹر پر AI رنر وہیں جواب دیتا ہے، اور اس کے نوٹس یہاں واپس آتے ہیں۔ درخواست میں البم کے عنوان، پرامپٹ اور بول متن کی صورت میں ہوتے ہیں؛ کوئی آڈیو نہیں بھیجی جاتی۔",
  "Hide stats": "اعداد و شمار چھپائیں",
  "Hide": "چھپائیں",
  "How ElevenLabs described the current audio": "ElevenLabs نے موجودہ آڈیو کو کیسے بیان کیا",
@@ -349,7 +350,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — بہترین معیار",
  "Music Studio": "Music Studio",
  "Music model": "میوزک ماڈل",
- "Music v1 — deprecated": "Music v1 — متروک",
+ "Music v1 — being removed": "Music v1 — ہٹایا جا رہا ہے",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — نیا ترین / بہترین معیار",
  "Name (5+ characters)": "نام (5+ حروف)",
@@ -596,6 +597,7 @@
  "This attachment's content isn't in the browser store.": "اس اٹیچمنٹ کا مواد براؤزر اسٹور میں نہیں ہے۔",
  "This browser has no folder access — use Chrome or Edge.": "اس براؤزر کو فولڈر تک رسائی نہیں — Chrome یا Edge استعمال کریں۔",
  "This is written to": "یہ یہاں لکھا جاتا ہے",
+ "This kind of track ({type}) cannot be generated": "اس قسم کا ٹریک ({type}) تیار نہیں کیا جا سکتا",
  "Tick something and choose where it goes.": "کچھ منتخب کریں اور چنیں کہ وہ کہاں جائے۔",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "نشان زد البمز ڈیوائس پر ٹیگ شدہ ٹریکس + پلے لسٹ کے طور پر رکھے جاتے ہیں؛ نشان ہٹانے سے لاگو کرتے وقت وہ ڈیوائس سے ہٹ جاتے ہیں (لائبریری کی کاپی کو چھوا نہیں جاتا)۔ صرف ایپ کے شائع کردہ فولڈر (.m3u والے) ہی ہٹائے جاتے ہیں۔",
  "Title / prompt contains": "عنوان / پرامپٹ میں شامل ہو",
@@ -661,8 +663,6 @@
  "album was deleted": "البم حذف کر دیا گیا",
  "album": "البم",
  "album.json has no tracks[] array": "album.json میں tracks[] اری نہیں ہے",
- "and": "اور",
- "are written, so this never collides with the": "لکھے جاتے ہیں، اس لیے یہ کبھی ٹکراتا نہیں",
  "as": "بطور",
  "audio not found": "آڈیو نہیں ملا",
  "auto": "خودکار",
@@ -696,7 +696,6 @@
  "from {n2} rated songs": "{n2} درجہ بند گانوں سے",
  "gap": "خالی جگہ",
  "hand": "دستی",
- "hand-off.": "حوالگی۔",
  "high": "زیادہ",
  "hold section lengths strictly": "حصوں کی لمبائی سختی سے برقرار رکھیں",
  "ignore": "نظر انداز کریں",
@@ -771,6 +770,7 @@
   "one": "{localeString} حروف · {n} کلپ",
   "other": "{localeString} حروف · {n} کلپس"
  },
+ "{name} is not an audio file": "{name} آڈیو فائل نہیں ہے",
  "{n} after this · {count} total": "اس کے بعد {n} · کل {count}",
  "{n} album|{n} albums": {
   "one": "{n} البم",
@@ -783,6 +783,10 @@
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "one": "{n} فائل “{title}” میں شامل ہوئی",
   "other": "{n} فائلیں “{title}” میں شامل ہوئیں"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "{n} فائل چھوڑ دی گئی: آڈیو نہیں، یا بہت بڑی ہے",
+  "other": "{n} فائلیں چھوڑ دی گئیں: آڈیو نہیں، یا بہت بڑی ہیں"
  },
  "{n} matching song|{n} matching songs": {
   "one": "{n} ملتا گانا",

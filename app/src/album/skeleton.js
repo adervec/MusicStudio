@@ -92,6 +92,7 @@ export function buildAlbumJson(project) {
 }
 
 // Merge an agent-edited album.json back into a project, preserving already-generated audio by track id.
+export const TRACK_TYPES = ['music', 'dialog', 'sfx', 'upload'];
 export function mergeSkeleton(project, json) {
   if (!json || !Array.isArray(json.tracks)) throw new Error(t('album.json has no tracks[] array'));
   const prevById = new Map((project.tracks || []).map((tk) => [tk.id, tk]));
@@ -100,7 +101,7 @@ export function mergeSkeleton(project, json) {
     return {
       ...prev,
       id: j.id || rid(),
-      type: j.type || prev.type || 'music',
+      type: TRACK_TYPES.includes(j.type) ? j.type : (prev.type || (j.type ? 'upload' : 'music')), // an unknown type can never be generated
       title: j.title ?? prev.title ?? '',
       prompt: j.prompt ?? prev.prompt ?? '',
       lengthMs: j.lengthSec != null ? Math.max(3000, Math.min(600000, j.lengthSec * 1000)) : (prev.lengthMs || 60000),

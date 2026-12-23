@@ -223,6 +223,7 @@
  "ElevenLabs error {status}": "Hitilafu ya ElevenLabs {status}",
  "ElevenLabs listens to the song and returns its plan — sections, styles, lyrics. Nothing is generated (no music credits) until you press Generate on the new tracks.": "ElevenLabs husikiliza wimbo na kurudisha mpango wake — sehemu, mitindo, maneno. Hakuna kinachotengenezwa (hakuna krediti za muziki) hadi ubonyeze Tengeneza kwenye nyimbo mpya.",
  "ElevenLabs rate limit / quota reached.": "Kikomo / kiwango cha ElevenLabs kimefikiwa.",
+ "ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.": "ElevenLabs itaondoa Music v1 tarehe {date}. Nyimbo ambazo bado zimebandikwa kwayo zitashindwa baada ya hapo: zibadilishe ziwe Mpya zaidi.",
  "ElevenLabs returned no audio.": "ElevenLabs haikurudisha sauti.",
  "Elsewhere": "Mahali pengine",
  "Ember": "Makaa",
@@ -285,7 +286,7 @@
  "Grouping / content group": "Kupanga katika vikundi / kikundi cha maudhui",
  "Groups and albums found in the backup folder are synced into the app. An album is any folder containing an": "Vikundi na albamu zilizopatikana kwenye folda ya nakala rudufu husawazishwa kwenye programu. Albamu ni folda yoyote yenye",
  "Hand your albums and prompts to an AI agent through a folder, and read its notes back": "Mpe wakala wa AI albamu na maelekezo yako kupitia folda, na usome maelezo yake yanaporudi",
- "Hand your albums, briefs and prompts to an agent through a folder on this device — CoworkSyncHub, Claude Desktop, or a person — and its notes come back here. Nothing is uploaded, and only": "Mpe wakala albamu, muhtasari na maelekezo yako kupitia folda kwenye kifaa hiki — CoworkSyncHub, Claude Desktop, au mtu — na maelezo yake yarudi hapa. Hakuna kinachopakiwa, na ni",
+ "Hand your albums, briefs and prompts to an AI through your own private cloud folder (Google Drive today). The AI runner on your computer answers there, and its notes come back here. The request holds your album titles, prompts and lyrics as text; no audio is sent.": "Kabidhi albamu, maelezo na vidokezo vyako kwa AI kupitia folda yako binafsi ya wingu (leo ni Google Drive). Kiendeshaji cha AI kwenye kompyuta yako hujibu huko, na madokezo yake hurudi hapa. Ombi lina majina ya albamu, vidokezo na maneno ya nyimbo kama maandishi; hakuna sauti inayotumwa.",
  "Hide stats": "Ficha takwimu",
  "Hide": "Ficha",
  "How ElevenLabs described the current audio": "Jinsi ElevenLabs ilivyoelezea sauti ya sasa",
@@ -349,7 +350,7 @@
  "Multilingual v2 — best quality": "Multilingual v2 — ubora bora zaidi",
  "Music Studio": "Music Studio",
  "Music model": "Modeli ya muziki",
- "Music v1 — deprecated": "Music v1 — imepitwa na wakati",
+ "Music v1 — being removed": "Music v1 — inaondolewa",
  "Music v2": "Music v2",
  "Music v2.5 — newest / best quality": "Music v2.5 — mpya zaidi / ubora bora zaidi",
  "Name (5+ characters)": "Jina (herufi 5+)",
@@ -596,6 +597,7 @@
  "This attachment's content isn't in the browser store.": "Maudhui ya kiambatisho hiki hayako kwenye hifadhi ya kivinjari.",
  "This browser has no folder access — use Chrome or Edge.": "Kivinjari hiki hakina ufikiaji wa folda — tumia Chrome au Edge.",
  "This is written to": "Hili limeandikwa kwenye",
+ "This kind of track ({type}) cannot be generated": "Aina hii ya wimbo ({type}) haiwezi kuzalishwa",
  "Tick something and choose where it goes.": "Weka alama kwenye kitu na uchague kinakoenda.",
  "Ticked albums are kept on the device as tagged tracks + playlist; unticking removes them from the device on Apply (the library copy is untouched). Only app-published folders (with an .m3u) are ever removed.": "Albamu zilizowekwa alama huhifadhiwa kwenye kifaa kama nyimbo zenye lebo + orodha ya nyimbo; kuondoa alama huziondoa kwenye kifaa unapobonyeza Tekeleza (nakala ya maktaba haiguswi). Ni folda zilizochapishwa na programu tu (zenye .m3u) ndizo huondolewa.",
  "Title / prompt contains": "Kichwa / maelekezo yanajumuisha",
@@ -661,8 +663,6 @@
  "album was deleted": "albamu ilifutwa",
  "album": "albamu",
  "album.json has no tracks[] array": "album.json haina safu ya tracks[]",
- "and": "na",
- "are written, so this never collides with the": "zimeandikwa, hivyo hili haligongani kamwe na",
  "as": "kama",
  "audio not found": "sauti haikupatikana",
  "auto": "otomatiki",
@@ -696,7 +696,6 @@
  "from {n2} rated songs": "kutoka kwa nyimbo {n2} zilizokadiriwa",
  "gap": "pengo",
  "hand": "kwa mkono",
- "hand-off.": "makabidhiano.",
  "high": "juu",
  "hold section lengths strictly": "shikilia urefu wa sehemu kwa ukali",
  "ignore": "puuza",
@@ -771,6 +770,7 @@
   "one": "herufi {localeString} · klipu {n}",
   "other": "herufi {localeString} · klipu {n}"
  },
+ "{name} is not an audio file": "{name} si faili la sauti",
  "{n} after this · {count} total": "{n} baada ya hii · jumla {count}",
  "{n} album|{n} albums": {
   "one": "Albamu {n}",
@@ -783,6 +783,10 @@
  "{n} file added to “{title}”|{n} files added to “{title}”": {
   "one": "Faili {n} imeongezwa kwenye “{title}” ",
   "other": "| Faili {n} zimeongezwa kwenye “{title}”"
+ },
+ "{n} file skipped: not audio, or too large|{n} files skipped: not audio, or too large": {
+  "one": "Faili {n} limerukwa: si sauti, au ni kubwa mno",
+  "other": "Faili {n} zimerukwa: si sauti, au ni kubwa mno"
  },
  "{n} matching song|{n} matching songs": {
   "one": "Wimbo {n} unaolingana ",

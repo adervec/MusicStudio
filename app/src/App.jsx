@@ -1,5 +1,5 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { uid, listProjects, getProject, saveProject, deleteProject, listGroups, saveGroup, deleteGroup, listPlaylists, savePlaylist, deletePlaylist, putAttachment, getAttachment, deleteAttachment, getClip, putClip, deleteClip, getSetting, setSetting, getBackupDir, setBackupDir, clearBackupDir, getPublishDir, setPublishDir, clearPublishDir, exportAllData, importAllData } from './state/db.js';
+import { uid, listProjects, getProject, saveProject, deleteProject, listGroups, saveGroup, deleteGroup, listPlaylists, savePlaylist, deletePlaylist, putAttachment, getAttachment, deleteAttachment, getClip, putClip, deleteClip, getSetting, setSetting, loadApiKey, setKey, getBackupDir, setBackupDir, clearBackupDir, getPublishDir, setPublishDir, clearPublishDir, exportAllData, importAllData } from './state/db.js';
 import { listVoices, listTtsModels, TTS_MODELS, newTrackModel, getSubscription, tts, musicModelFor } from './api/elevenlabs.js';
 import GenQueue from './components/GenQueue.jsx';
 import ConfirmSpend from './components/ConfirmSpend.jsx';
@@ -9,6 +9,7 @@ import FromVideo from './components/FromVideo.jsx';
 import { qcMetrics, qcGrade } from './audio/qc.js';
 import { decodeBlob } from './audio/wav.js';
 import { takeToRep, repAsTake, estimateJobs } from './album/takes.js';
+import { audioFile } from './audio/sniff.js';
 import { buildTaste } from './album/taste.js';
 import PlayerBar from './components/PlayerBar.jsx';
 import { pickBackupDir, ensureWritable, writeToDir, readTextFrom, readBlobFrom, listFiles, removeFromDir, ensureDir, moveDir, removeDir, listAlbumDirs, scanAlbums, looksLikeAppFolder, download, pickFile, canWriteQuietly, setPickerStart, dirAt } from './backup/fs.js';
@@ -46,7 +47,8 @@ import { uniqueName, siblingNames, parseRoute, routeHash, trackClipIds, albumCli
 const sameJson = (a, b) => { try { return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)); } catch { return false; } };
 const APP_TITLE = typeof document !== 'undefined' ? document.title : 'Music Studio';
 const DEFAULT_PREFS = { confirmSpend: true, takes: 1, phoneticNames: false, c2pa: false, folderHelper: false, musicModel: 'latest', ttsModel: 'eleven_multilingual_v2', defaultVoiceId: '', defaultLengthSec: 60, gapMs: 800, backupPath: '', deviceName: '' };
-const extOf = (mime, fileName) => (fileName?.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()) || (mime === 'audio/wav' ? 'wav' : mime === 'audio/mpeg' ? 'mp3' : 'mp3');
+const EXT = { 'audio/wav': 'wav', 'audio/mpeg': 'mp3', 'audio/flac': 'flac', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/webm': 'webm' };
+const extOf = (mime, fileName) => (fileName?.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()) || EXT[mime] || 'bin'; // never call unknown bytes .mp3
 
 export default function App() {
   const [projects, setProjects] = useState([]);
@@ -172,13 +174,15 @@ export default function App() {
       setGroupsNow(gs); setProjectsNow(ps); refreshPlaylists();
       setExpanded(new Set(await getSetting('sidebarExpanded', [])));
       setAllOpen(!!(await getSetting('editorAllOpen', false)));
-      const k = await getSetting('apiKey', '');
+      const k = await loadApiKey();
       setApiKey(k);
       const savedPrefs = { ...DEFAULT_PREFS, ...(await getSetting('prefs', {})) };
       if (!(await getSetting('musicLatestMigrated', false))) { // one-time: a saved v1/v2 default was never a real choice
         savedPrefs.musicModel = 'latest'; await setSetting('prefs', savedPrefs); await setSetting('musicLatestMigrated', true);
       }
       setPrefs(savedPrefs);
+      const v1 = ps.reduce((n, p) => n + (p.tracks || []).filter((tk) => tk.type === 'music' && !tk.clipId && tk.modelPinned && tk.model === 'music_v1').length, 0) + (savedPrefs.musicModel === 'music_v1' ? 1 : 0);
+      if (v1) toast(t('ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.', { date: fmtDate('2027-01-31T00:00:00') }), 'error');
       setSidebarW(await getSetting('sidebarW', 240));
       const ign = await getSetting('ignoredFolders', []);
       setIgnored(ign);
@@ -274,7 +278,8 @@ export default function App() {
       const src = tk.importFile || tk.backupFile; // pre-existing audio, or an app-written file to recover
       if (tk.clipId || !src) { tracks.push(tk); continue; }
       try {
-        const blob = await readBlobFrom(d, `${base}/${src}`);
+        const blob = await audioFile(await readBlobFrom(d, `${base}/${src}`));
+        if (!blob) { tracks.push(tk.importFile ? { ...tk, error: t('{name} is not an audio file', { name: src }) } : tk); continue; }
         const clipId = uid('clip_'); await putClip(clipId, blob);
         tracks.push({ ...tk, clipId, durationMs: await clipDurationMs(blob), sizeBytes: blob.size, mime: blob.type, status: 'ready', backupFile: src });
       } catch { tracks.push(tk); } // referenced file missing — leave as a gap
@@ -301,11 +306,12 @@ export default function App() {
       const matched = new Map(); // trackId → filename
       pairItems(gaps.map((tk) => ({ title: tk.title, prompt: '-' })), loose.map((name) => ({ name }))).slice(0, gaps.length)
         .forEach((r, i) => { if (r.file) matched.set(gaps[i].id, r.file.name); });
-      const linked = [];
+      const linked = []; let skipped = 0;
       for (const tk of backfilled.tracks || []) {
         const name = matched.get(tk.id);
         if (!name) { linked.push(tk); continue; }
-        const blob = await readBlobFrom(dir, `${base}/${name}`);
+        const blob = await audioFile(await readBlobFrom(dir, `${base}/${name}`));
+        if (!blob) { skipped++; linked.push(tk); continue; }
         const clipId = uid('clip_'); await putClip(clipId, blob);
         linked.push({ ...tk, clipId, durationMs: await clipDurationMs(blob), sizeBytes: blob.size, mime: blob.type, status: 'ready', error: '', backupFile: name });
       }
@@ -313,7 +319,8 @@ export default function App() {
       const newTracks = [];
       for (const name of loose) {
         if (taken.has(name)) continue;
-        const blob = await readBlobFrom(dir, `${base}/${name}`);
+        const blob = await audioFile(await readBlobFrom(dir, `${base}/${name}`));
+        if (!blob) { skipped++; continue; }
         const clipId = uid('clip_'); await putClip(clipId, blob);
         newTracks.push({ id: uid('t_'), type: 'upload', title: name.replace(/\.[^.]+$/, ''), fileName: name, backupFile: name, clipId, durationMs: await clipDurationMs(blob), sizeBytes: blob.size, mime: blob.type, status: 'ready', gain: 1 });
       }
@@ -321,6 +328,7 @@ export default function App() {
       updateProject(() => final);
       writeSkeleton(final);
       toast(t.n('🔎 Scan: {recovered} recovered, {size} linked by title, {n} new file', '🔎 Scan: {recovered} recovered, {size} linked by title, {n} new files', newTracks.length, { recovered: recovered, size: matched.size }));
+      if (skipped) toast(t.n('{n} file skipped: not audio, or too large', '{n} files skipped: not audio, or too large', skipped), 'error');
     } catch (e) { toast(t('Scan failed: {error}', { error: e.message || e }), 'error'); }
   }
 
@@ -1310,7 +1318,7 @@ export default function App() {
                 const backupFile = await save(title, clipId, blob).catch(() => null); // the audio is kept in the app even if the folder write fails
                 const lrc = meta.words_timestamps?.length ? lrcFromWords(meta.words_timestamps, { title, artist: p.artist || '', album: p.title || '' }) : '';
                 if (lrc && backupFile) await writeToDir(dir, `${await folder()}/${backupFile.replace(/\.[^.]+$/, '')}.lrc`, new Blob([lrc], { type: 'text/plain' })).catch(() => {});
-                const take = { id: uid('k_'), clipId, durationMs, sizeBytes: blob.size, mime: blob.type, backupFile, seed: body.seed, songId, qc, at: Date.now(), lrc, plan: toChunks(meta.composition_plan), meta: { title: sm.title || '', description: sm.description || '', genres: sm.genres || [], languages: sm.languages || [], explicit: !!sm.is_explicit }, model };
+                const take = { id: uid('k_'), clipId, durationMs, sizeBytes: blob.size, mime: blob.type, backupFile, seed: body.seed, songId, qc, at: Date.now(), lrc, words: meta.words_timestamps?.length ? meta.words_timestamps : null, plan: toChunks(meta.composition_plan), meta: { title: sm.title || '', description: sm.description || '', genres: sm.genres || [], languages: sm.languages || [], explicit: !!sm.is_explicit }, model };
                 takes.push(take);
                 await updateProjectById(p.id, (pp) => ({ ...pp, tracks: (pp.tracks || []).map((x) => (x.id === tk.id ? { ...x, takes: [...(x.takes || []), take] } : x)) }));
               } catch (e) { failed = e; }
@@ -1324,6 +1332,8 @@ export default function App() {
               return { ...x, ...takeToRep(best), title, status: 'ready', error: '', takes: [...(x.takes || []).filter((k) => k.id !== best.id), ...(x.clipId ? [repAsTake(x)] : [])] };
             }) }));
             if (failed) partial = t('{done} of {n} takes were made, then: {error}', { done: takes.length, n, error: failed.message || String(failed) });
+          } else if (tk.type !== 'dialog') {
+            throw new Error(t('This kind of track ({type}) cannot be generated', { type: String(tk.type) })); // never fall through to paid speech
           } else {
             const k = trackKey(tk);
             twin = k && p.tracks.find((x) => x.id !== tk.id && x.clipId && trackKey(x) === k);
@@ -1521,7 +1531,7 @@ export default function App() {
       {modal === 'settings' && (
         <Settings finetunes={finetunes} projects={projects} onRefreshFinetunes={loadFinetunes} onCreateFinetune={makeFinetune} apiKey={apiKey} prefs={prefs} voices={voices} ttsModels={ttsModels} backupName={dir?.name} publishName={pubDir?.name}
           onClose={() => setModal(null)} onVoices={setVoices}
-          onSave={async (k, p) => { await setSetting('apiKey', k); await setSetting('prefs', p); setApiKey(k); setPrefs(p); setModal(null); if (k && !voices.length) listVoices(k).then(setVoices).catch(() => {}); if (k) listTtsModels(k).then((m) => m.length && setTtsModels(m)).catch(() => {}); }}
+          onSave={async (k, p) => { setKey('elevenlabs', k); await setSetting('prefs', p); setApiKey(k); setPrefs(p); setModal(null); if (k && !voices.length) listVoices(k).then(setVoices).catch(() => {}); if (k) listTtsModels(k).then((m) => m.length && setTtsModels(m)).catch(() => {}); }}
           onPickBackup={pickBackup} onClearBackup={dropBackup} onPickPublish={pickPublish} onClearPublish={dropPublish} onManageSync={() => setModal('sync')} onExportData={exportData} onImportData={importData}
           driveOn={drive} driveEmail={driveProfile()?.email} drivePicture={driveProfile()?.picture} driveAvailable={cloudAvailable()} cloudBusy={cloudBusy}
           onConnectDrive={async () => { await setSetting('driveOn', true); connectDrive(); }}

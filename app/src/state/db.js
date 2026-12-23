@@ -110,6 +110,19 @@ export async function getSetting(key, fallback = null) {
 }
 export async function setSetting(key, value) { const db = await getDB(); await db.put('settings', value, key); }
 
+// ── API keys ── one localStorage entry with "secret" in its name: the hub's whole-origin backup skips
+// such entries, and this app's own backup covers IndexedDB only. Never synced, never exported.
+const KEYS = 'ms-secret-keys';
+export function getKeys() { try { const m = JSON.parse(localStorage.getItem(KEYS)); return m && typeof m === 'object' ? m : {}; } catch { return {}; } }
+export function setKey(vendor, key) { const m = getKeys(); if (key) m[vendor] = String(key); else delete m[vendor]; localStorage.setItem(KEYS, JSON.stringify(m)); }
+// Older versions kept the ElevenLabs key in the settings store, and so in every backup file. Move it
+// out on every start: restoring an old backup brings it back.
+export async function loadApiKey() {
+  const db = await getDB(); const old = await db.get('settings', 'apiKey');
+  if (old !== undefined) { if (old && !getKeys().elevenlabs) setKey('elevenlabs', old); await db.delete('settings', 'apiKey'); }
+  return getKeys().elevenlabs || '';
+}
+
 // ── Full app backup / restore (everything except the audio clips, which live in the backup folder and
 // recover via a folder scan, and the folder handle, which isn't serializable). Binary values are
 // base64-tagged so the whole thing is plain JSON. ──────────────────────────────────────────────────

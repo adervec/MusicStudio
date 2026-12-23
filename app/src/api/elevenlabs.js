@@ -15,7 +15,7 @@ export function configured(key) { return !!(key && key.trim()); }
 export const MUSIC_MODELS = [
   { id: 'music_v2_5', label: t('Music v2.5 — newest / best quality') },
   { id: 'music_v2', label: t('Music v2') },
-  { id: 'music_v1', label: t('Music v1 — deprecated') },
+  { id: 'music_v1', label: t('Music v1 — being removed') },
 ];
 // Tracks follow the newest model unless the human pinned one in the app (t.modelPinned). The stored
 // t.model of an unpinned track is history (whatever was current when it was made), never a choice —

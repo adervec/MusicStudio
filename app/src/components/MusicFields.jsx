@@ -74,7 +74,7 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
         <div className="grow"><label>{t('Model')}</label><select value={tk.modelPinned ? model : 'latest'} onChange={(e) => patch(e.target.value === 'latest' ? { model: LATEST_MUSIC_MODEL, modelPinned: false } : { model: e.target.value, modelPinned: true })} title={t('Latest follows ElevenLabs\' newest model automatically; pin one only to keep a specific model')}>
           <option value="latest">{t('Latest — {value} (recommended)', { value: MUSIC_MODELS[0].label.split(' — ')[0] })}</option>
           {MUSIC_MODELS.map((m) => <option key={m.id} value={m.id}>{t('📌 Pin: {label}', { label: m.label })}</option>)}
-        </select></div>
+        </select>{tk.modelPinned && tk.model === 'music_v1' && <div className="note" role="alert">{t('ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.', { date: fmtDate('2027-01-31T00:00:00') })}</div>}</div>
         <div><label>{t('Takes')}</label><select value={tk.takesN || prefs.takes || 1} onChange={(e) => patch({ takesN: +e.target.value })} style={{ width: 70 }} title={t('Generations per Generate — the best (quality check) becomes the song, the rest are kept as takes')}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
         <label style={{ marginTop: 20 }}><input type="checkbox" checked={!!tk.instrumental} onChange={(e) => patch({ instrumental: e.target.checked })} style={{ width: 'auto', marginInlineEnd: 5 }} />{t('Instrumental')}</label>
         <button className="mini" style={{ marginTop: 18 }} onClick={() => setAdv((v) => !v)}>{adv ? '▾' : '▸'}{' '}{t('More')}</button>
