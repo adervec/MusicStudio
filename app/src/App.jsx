@@ -1,5 +1,5 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { uid, listProjects, getProject, saveProject, deleteProject, listGroups, saveGroup, deleteGroup, listPlaylists, savePlaylist, deletePlaylist, putAttachment, getAttachment, deleteAttachment, getClip, putClip, deleteClip, getSetting, setSetting, loadApiKey, setKey, getBackupDir, setBackupDir, clearBackupDir, getPublishDir, setPublishDir, clearPublishDir, exportAllData, importAllData } from './state/db.js';
+import { uid, listProjects, getProject, saveProject, deleteProject, listGroups, saveGroup, deleteGroup, listPlaylists, savePlaylist, deletePlaylist, putAttachment, getAttachment, deleteAttachment, getClip, putClip, deleteClip, getSetting, setSetting, loadApiKey, setKey, getKeys, getUsage, getBackupDir, setBackupDir, clearBackupDir, getPublishDir, setPublishDir, clearPublishDir, exportAllData, importAllData } from './state/db.js';
 import { listVoices, listTtsModels, TTS_MODELS, newTrackModel, getSubscription, tts, musicModelFor } from './api/elevenlabs.js';
 import GenQueue from './components/GenQueue.jsx';
 import ConfirmSpend from './components/ConfirmSpend.jsx';
@@ -10,6 +10,8 @@ import { qcMetrics, qcGrade } from './audio/qc.js';
 import { decodeBlob } from './audio/wav.js';
 import { takeToRep, repAsTake, estimateJobs } from './album/takes.js';
 import { audioFile } from './audio/sniff.js';
+import { composeLyria, isGoogle, lyriaModel } from './api/google.js';
+import { monthSpend, fmtUsd } from './state/pricing.js';
 import { buildTaste } from './album/taste.js';
 import PlayerBar from './components/PlayerBar.jsx';
 import { pickBackupDir, ensureWritable, writeToDir, readTextFrom, readBlobFrom, listFiles, removeFromDir, ensureDir, moveDir, removeDir, listAlbumDirs, scanAlbums, looksLikeAppFolder, download, pickFile, canWriteQuietly, setPickerStart, dirAt } from './backup/fs.js';
@@ -181,6 +183,8 @@ export default function App() {
         savedPrefs.musicModel = 'latest'; await setSetting('prefs', savedPrefs); await setSetting('musicLatestMigrated', true);
       }
       setPrefs(savedPrefs);
+      const lost = await getSetting('inFlight', null);
+      if (lost) { await setSetting('inFlight', null); toast(t('"{title}" was being made by {vendor} when the app closed. It may have been charged: check your {vendor} history before making it again.', { title: lost.title, vendor: lost.vendor }), 'error'); }
       const v1 = ps.reduce((n, p) => n + (p.tracks || []).filter((tk) => tk.type === 'music' && !tk.clipId && tk.modelPinned && tk.model === 'music_v1').length, 0) + (savedPrefs.musicModel === 'music_v1' ? 1 : 0);
       if (v1) toast(t('ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.', { date: fmtDate('2027-01-31T00:00:00') }), 'error');
       setSidebarW(await getSetting('sidebarW', 240));
@@ -1205,6 +1209,11 @@ export default function App() {
   const [spendAsk, setSpendAsk] = useState(null); // pending confirmation before credits are spent
   // Several albums' tracks through ONE spend confirmation (e.g. bulk generate from the Library).
   async function enqueueBatches(batches, opts = {}) {
+    if (!opts.confirmed && !opts.overBudget) {
+      const budget = +(await getSetting('spendBudget', 0)) || 0, spent = budget ? monthSpend(await getUsage()) : 0;
+      if (budget && spent >= budget && !(await ask.confirm(t('This month you have spent {spent} of your {budget} budget. Generate anyway?', { spent: fmtUsd(spent), budget: fmtUsd(budget) }), { title: t('Over budget'), ok: t('Generate anyway'), danger: true }))) return;
+      opts = { ...opts, overBudget: true };
+    }
     if (prefs.confirmSpend !== false && !opts.confirmed) {
       const items = []; const names = [];
       for (const b of batches) { const p = await freshProject(b.projectId); if (!p) continue; names.push(p.title || 'Album'); items.push(...b.trackIds.map((id) => p.tracks.find((tk) => tk.id === id)).filter(Boolean)); }
@@ -1228,10 +1237,13 @@ export default function App() {
   // The same change to many tracks across albums (rate or favourite from the Library).
   const patchTracks = (batches, up) => updateMany(batches.map((b) => { const ids = new Set(b.trackIds); return [b.projectId, (p) => ({ ...p, tracks: (p.tracks || []).map((tk) => (ids.has(tk.id) ? { ...tk, ...up } : tk)) })]; }));
   async function enqueue(projectId, trackIds, opts = {}) {
-    if (!apiKey) { toast(t('Set your ElevenLabs API key in Settings first'), 'error'); setModal('settings'); return; }
-    if (!dir || !(await ensureWritable(dir))) { toast(t('Connect the backup folder (outside the app) before generating'), 'error'); setModal('settings'); return; }
     const p = await freshProject(projectId); if (!p) return;
-    if (prefs.confirmSpend !== false && !opts.confirmed) return enqueueBatches([{ projectId, trackIds }], opts);
+    const asked = trackIds.map((id) => p.tracks.find((tk) => tk.id === id)).filter(Boolean);
+    const toGoogle = (tk) => isGoogle(tk) && tk.type === 'music' && !opts.kind && !opts.plan;
+    if (asked.some((tk) => !toGoogle(tk)) && !apiKey) { toast(t('Set your ElevenLabs API key in Settings first'), 'error'); setModal('settings'); return; }
+    if (asked.some(toGoogle) && !getKeys().google) { toast(t('Set your Google API key in Settings first'), 'error'); setModal('settings'); return; }
+    if (!dir || !(await ensureWritable(dir))) { toast(t('Connect the backup folder (outside the app) before generating'), 'error'); setModal('settings'); return; }
+    if (!opts.confirmed && !opts.viaBatch) return enqueueBatches([{ projectId, trackIds }], { ...opts, viaBatch: true });
     const busy = new Set(jobsRef.current.filter((j) => (j.state === 'queued' || j.state === 'running') && (j.kind || '') === (opts.kind || '')).map((j) => j.trackId));
     const add = trackIds.filter((id) => !busy.has(id)).map((id) => ({ id: uid('j_'), projectId, trackId: id, album: p.title || 'Album', title: p.tracks.find((tk) => tk.id === id)?.title || 'Track', state: 'queued', plan: opts.plan || null, kind: opts.kind || '', videos: opts.videos || null, video: opts.video || null, variation: opts.variation || '' }));
     if (!add.length) return;
@@ -1300,15 +1312,18 @@ export default function App() {
             const n = job.plan ? 1 : Math.max(1, Math.min(4, tk.takesN || prefs.takes || 1));
             // Every take is filed under the track the moment it exists, so one that was paid for is
             // never lost when a later one fails (or the page is closed half-way).
-            const model = musicModelFor(tk), takes = [];
+            const g = isGoogle(tk) && !job.plan; // a section redo is ElevenLabs' own
+            const model = g ? lyriaModel(tk).id : musicModelFor(tk), takes = [];
             let failed = null;
             for (let i = 0; i < n && !failed; i++) {
               try {
                 setJob(job.id, { note: n > 1 ? t('take {i} of {n}', { i: i + 1, n }) : '' });
                 await patchTrack(p.id, tk.id, { status: 'gen' });
                 const seed = tk.lockSeed && Number.isInteger(tk.seed) && i === 0 ? tk.seed : Math.floor(Math.random() * 2147483647);
-                const body = composeBody(tk, { model, seed, phonetic: tk.phonetic ?? !!prefs.phoneticNames, c2pa: !!prefs.c2pa, finetuneId: tk.finetuneId || '', finetuneStrength: tk.finetuneStrength ?? 1, plan: job.plan || null });
-                const { blob, songId, meta } = await composeDetailed(body, apiKey);
+                const body = g ? { music_length_ms: tk.lengthMs || 60000 } : composeBody(tk, { model, seed, phonetic: tk.phonetic ?? !!prefs.phoneticNames, c2pa: !!prefs.c2pa, finetuneId: tk.finetuneId || '', finetuneStrength: tk.finetuneStrength ?? 1, plan: job.plan || null });
+                // Written before the request leaves: a reply lost to a reload is paid for but never seen.
+                await setSetting('inFlight', { title: tk.title || '', vendor: g ? 'Google' : 'ElevenLabs', at: Date.now() });
+                const { blob, songId, meta } = await (g ? composeLyria(tk, getKeys().google) : composeDetailed(body, apiKey)).finally(() => setSetting('inFlight', null));
                 portal(`${job.id}:${Date.now()}`);
                 const clipId = uid('clip_'); await putClip(clipId, blob);
                 const durationMs = await clipDurationMs(blob);
@@ -1318,7 +1333,7 @@ export default function App() {
                 const backupFile = await save(title, clipId, blob).catch(() => null); // the audio is kept in the app even if the folder write fails
                 const lrc = meta.words_timestamps?.length ? lrcFromWords(meta.words_timestamps, { title, artist: p.artist || '', album: p.title || '' }) : '';
                 if (lrc && backupFile) await writeToDir(dir, `${await folder()}/${backupFile.replace(/\.[^.]+$/, '')}.lrc`, new Blob([lrc], { type: 'text/plain' })).catch(() => {});
-                const take = { id: uid('k_'), clipId, durationMs, sizeBytes: blob.size, mime: blob.type, backupFile, seed: body.seed, songId, qc, at: Date.now(), lrc, words: meta.words_timestamps?.length ? meta.words_timestamps : null, plan: toChunks(meta.composition_plan), meta: { title: sm.title || '', description: sm.description || '', genres: sm.genres || [], languages: sm.languages || [], explicit: !!sm.is_explicit }, model };
+                const take = { id: uid('k_'), clipId, durationMs, sizeBytes: blob.size, mime: blob.type, backupFile, seed: body.seed, songId, qc, at: Date.now(), vendor: g ? 'google' : '', lrc, words: meta.words_timestamps?.length ? meta.words_timestamps : null, plan: toChunks(meta.composition_plan), meta: { title: sm.title || '', description: sm.description || '', genres: sm.genres || [], languages: sm.languages || [], explicit: !!sm.is_explicit }, model };
                 takes.push(take);
                 await updateProjectById(p.id, (pp) => ({ ...pp, tracks: (pp.tracks || []).map((x) => (x.id === tk.id ? { ...x, takes: [...(x.takes || []), take] } : x)) }));
               } catch (e) { failed = e; }

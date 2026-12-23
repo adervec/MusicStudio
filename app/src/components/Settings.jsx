@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import Dialog from './Dialog.jsx';
 import { ask } from '../ui.jsx';
 import { MUSIC_MODELS, TTS_MODELS, listVoices, getSubscription } from '../api/elevenlabs.js';
+import { testGoogleKey } from '../api/google.js';
+import { getKeys, setKey as saveKey } from '../state/db.js';
 import { t, fmtNum } from '../i18n.js';
 // ttsModels (prop) is the account's live list; TTS_MODELS the fallback.
 import { dirPickerSupported } from '../backup/fs.js';
@@ -10,6 +12,9 @@ import { dirPickerSupported } from '../backup/fs.js';
 export default function Settings({ finetunes = [], projects = [], onRefreshFinetunes, onCreateFinetune, ttsModels, apiKey, prefs, voices, backupName, publishName, onClose, onSave, onVoices, onPickBackup, onClearBackup, onPickPublish, onClearPublish, onManageSync, onExportData, onImportData,
   driveOn, driveEmail, drivePicture, driveAvailable, cloudBusy, onConnectDrive, onDisconnectDrive, onPushCatalog }) {
   const [key, setKey] = useState(apiKey || '');
+  const [gKey, setGKey] = useState(() => getKeys().google || '');
+  const [gTest, setGTest] = useState('');
+  async function testG() { setGTest(t('Checking…')); try { await testGoogleKey(gKey); setGTest(t('✓ Google accepts this key. Lyria also needs billing switched on for it.')); } catch (e) { setGTest('✕ ' + e.message); } }
   const [p, setP] = useState(prefs);
   const [testing, setTesting] = useState('');
   const [credits, setCredits] = useState(null);
@@ -27,7 +32,7 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
 
   return (
     <Dialog title={t('Settings')} onClose={onClose} width={560} guard
-      footer={<><button onClick={onClose}>{t('Cancel')}</button><button className="primary" onClick={() => onSave(key, p)}>{t('Save')}</button></>}>
+      footer={<><button onClick={onClose}>{t('Cancel')}</button><button className="primary" onClick={() => { saveKey('google', gKey.trim()); onSave(key, p); }}>{t('Save')}</button></>}>
       <div className="section">{t('ElevenLabs API key')}</div>
       <div className="row">
         <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={t('xi-...')} autoComplete="off" />
@@ -36,6 +41,14 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
       {testing && <p className="note">{testing}</p>}
       {credits && <p className="note" style={{ color: credits.remaining <= 0 ? 'var(--bad)' : 'var(--good)' }}>{t('💳 {localeString} of {localeString2} credits remaining', { localeString: fmtNum(credits.remaining, 0), localeString2: fmtNum(credits.limit, 0) })}{credits.tier ? ` · ${credits.tier}` : ''}</p>}
       <p className="note">{t('Stored on this device only; sent solely to ElevenLabs. Get one at elevenlabs.io → Profile → API Keys.')}</p>
+
+      <div className="section">{t('Google API key (Lyria songs)')}</div>
+      <div className="row">
+        <input type="password" value={gKey} onChange={(e) => setGKey(e.target.value)} placeholder="AIza…" autoComplete="off" />
+        <button className="mini" onClick={testG} disabled={!gKey.trim()}>{t('Test')}</button>
+      </div>
+      {gTest && <p className="note">{gTest}</p>}
+      <p className="note">{t('Optional. Stored on this device only, left out of backups, sent solely to Google. Make one at aistudio.google.com → API keys, restrict it to the Gemini API and set a spending limit on its project. Not yet confirmed with a paid song: the first one you make is the test.')}</p>
 
       <div className="section">{t('Font')}</div>
       {/* shared picker from https://adervec.github.io/font.js; the choice applies to every app by this maker */}

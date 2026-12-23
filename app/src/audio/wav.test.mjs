@@ -669,4 +669,24 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   assert.deepEqual(repAsTake({ clipId: 'c', words }).words, words);
 }
 
+// Second vendor (Google Lyria): prompt wording, reply reading, price, and spend rows kept apart.
+{
+  const { lyriaPrompt, lyriaAudio, lyriaModel } = await import('../api/google.js');
+  const { estimateJobs } = await import('../album/takes.js');
+  const { monthSpend } = await import('../state/pricing.js');
+  const tk = { type: 'music', vendor: 'google', gModel: 'lyria-4', prompt: 'slow jazz', lyrics: '[Verse]\nrain', lengthMs: 400000, title: 'x' };
+  assert.ok(/slow jazz/.test(lyriaPrompt(tk)) && /About 300 seconds/.test(lyriaPrompt(tk)) && /\[Verse\]\nrain/.test(lyriaPrompt(tk)), 'length is capped at the model maximum and worded into the prompt');
+  assert.ok(/Instrumental only/.test(lyriaPrompt({ ...tk, instrumental: true })) && !/rain/.test(lyriaPrompt({ ...tk, instrumental: true })));
+  assert.equal(lyriaModel({ gModel: 'nope' }).id, 'lyria-3.5', 'an unknown model falls to the default, inside Google');
+  assert.deepEqual(lyriaAudio({ candidates: [{ content: { parts: [{ text: 'la' }, { inlineData: { data: 'QUJD', mimeType: 'audio/mpeg' } }] } }] }), { b64: 'QUJD', mime: 'audio/mpeg' });
+  assert.throws(() => lyriaAudio({ promptFeedback: { blockReason: 'SAFETY' } }), /SAFETY/);
+  assert.throws(() => lyriaAudio({ candidates: [{ finishReason: 'RECITATION', content: { parts: [] } }] }), /RECITATION/);
+  assert.equal(estimateJobs([{ ...tk, takesN: 2 }]).usd, 0.2, 'Google is priced per song, not per minute');
+  assert.equal(estimateJobs([{ type: 'music', lengthMs: 60000, title: 'y' }]).usd, 0.15, 'a track with no vendor is ElevenLabs');
+  const rows = [{ ts: Date.parse('2026-12-05T12:00:00'), kind: 'music', model: 'music_v2_5', costUsd: 1 }, { ts: Date.parse('2026-12-06T12:00:00'), kind: 'music', vendor: 'google', model: 'lyria-4', costUsd: 0.1 }, { ts: Date.parse('2026-11-30T12:00:00'), kind: 'music', model: 'music_v2_5', costUsd: 5 }];
+  const sum = summarizeUsage(rows);
+  assert.deepEqual(Object.keys(sum.byModel).sort(), ['google · lyria-4', 'music_v2_5']);
+  assert.ok(Math.abs(monthSpend(rows, Date.parse('2026-12-20T12:00:00')) - 1.1) < 1e-9, 'the budget counts the local month');
+}
+
 console.log('ok — wav/pricing/skeleton/path/import/edits/gaps/playlists/backup/paste/sync/catalog/library/markdown/tree self-check passed');

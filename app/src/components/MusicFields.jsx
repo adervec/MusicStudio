@@ -3,7 +3,8 @@ import PlanEditor from './PlanEditor.jsx';
 import { MUSIC_MODELS, LATEST_MUSIC_MODEL, MUSIC_PROMPT_MAX, musicModelFor } from '../api/elevenlabs.js';
 import { draftPlan } from '../api/music.js';
 import { chooseTake } from '../album/takes.js';
-import { fmtDuration } from '../state/pricing.js';
+import { fmtDuration, fmtUsd } from '../state/pricing.js';
+import { LYRIA_MODELS, isGoogle, lyriaModel } from '../api/google.js';
 import { t, fmtNum, fmtDate } from '../i18n.js';
 import { ask, toast } from '../ui.jsx';
 import NumInput from './NumInput.jsx';
@@ -29,6 +30,7 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
   const [adv, setAdv] = useState(false);
   const [ip, setIp] = useState(null); // section-regeneration form { from, to, text, styles }
   const model = musicModelFor(tk);
+  const g = isGoogle(tk), gm = lyriaModel(tk); // Google takes a prompt only: no plan, seed, finetune or section redo
   const takes = tk.takes || [];
 
   async function draft() {
@@ -42,16 +44,16 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
 
   return (
     <>
-      <div className="row" style={{ marginTop: 6, gap: 6 }}>
+      {!g && <div className="row" style={{ marginTop: 6, gap: 6 }}>
         <span className="seg">
           <button className={`mini${!tk.usePlan ? ' primary' : ''}`} onClick={() => patch({ usePlan: false })}>{t('Prompt')}</button>
           <button className={`mini${tk.usePlan ? ' primary' : ''}`} onClick={() => patch({ usePlan: true, plan: tk.plan?.chunks?.length ? tk.plan : { chunks: [{ text: '[Intro]\n', duration_ms: Math.min(120000, tk.lengthMs || 30000), positive_styles: (tk.prompt || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8), negative_styles: [], context_adherence: 'high' }] } })} title={t('Compose section by section (Music v2+)')}>{t('Composition plan')}</button>
         </span>
         <button className="mini" onClick={draft} disabled={!!busy} title={t('Let ElevenLabs draft a section-by-section plan from the prompt (and lyrics)')}>{busy || t('✨ Draft plan from prompt')}</button>
         {tk.genPlan?.chunks?.length > 0 && <button className="mini" onClick={() => patch({ plan: tk.genPlan, usePlan: true })} title={t('Load the exact plan ElevenLabs used for the current audio')}>{t('↺ Plan it used')}</button>}
-      </div>
+      </div>}
 
-      {tk.usePlan
+      {tk.usePlan && !g
         ? <PlanEditor plan={tk.plan} onChange={(plan) => patch({ plan })} respect={tk.respectDurations !== false} onRespect={(v) => patch({ respectDurations: v })} />
         : <>
           <label>{t('Prompt')}</label>
@@ -65,21 +67,25 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
           </div>
           {!tk.instrumental && <>
             <label>{t('Lyrics (optional)')}</label>
-            <textarea rows={2} value={tk.lyrics || ''} onChange={(e) => patch({ lyrics: e.target.value })} placeholder={t('Leave empty to let ElevenLabs write them')} />
+            <textarea rows={2} value={tk.lyrics || ''} onChange={(e) => patch({ lyrics: e.target.value })} placeholder={g ? t('Leave empty to let Google write them') : t('Leave empty to let ElevenLabs write them')} />
           </>}
         </>}
 
       <div className="row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
-        {!tk.usePlan && <div><label>{t('Length (sec)')}</label><NumInput min={3} max={600} value={Math.round((tk.lengthMs || 60000) / 1000)} onChange={(v) => patch({ lengthMs: Math.round(v * 1000) })} style={{ width: 90 }} /></div>}
-        <div className="grow"><label>{t('Model')}</label><select value={tk.modelPinned ? model : 'latest'} onChange={(e) => patch(e.target.value === 'latest' ? { model: LATEST_MUSIC_MODEL, modelPinned: false } : { model: e.target.value, modelPinned: true })} title={t('Latest follows ElevenLabs\' newest model automatically; pin one only to keep a specific model')}>
+        <div><label>{t('Make with')}</label><select value={g ? gm.id : ''} onChange={(e) => patch(e.target.value ? { vendor: 'google', gModel: e.target.value } : { vendor: '' })} title={t('Which service makes this song. Nothing changes vendor by itself.')}>
+          <option value="">ElevenLabs</option>
+          {LYRIA_MODELS.map((m) => <option key={m.id} value={m.id}>{t('Google {model} — {price} a song, up to {max}', { model: m.label, price: fmtUsd(m.usd), max: fmtDuration(m.maxSec * 1000) })}</option>)}
+        </select></div>
+        {(g || !tk.usePlan) && <div><label>{g ? t('Length (sec, about)') : t('Length (sec)')}</label><NumInput min={g ? 30 : 3} max={g ? gm.maxSec : 600} value={Math.round((tk.lengthMs || 60000) / 1000)} onChange={(v) => patch({ lengthMs: Math.round(v * 1000) })} style={{ width: 90 }} /></div>}
+        {!g && <div className="grow"><label>{t('Model')}</label><select value={tk.modelPinned ? model : 'latest'} onChange={(e) => patch(e.target.value === 'latest' ? { model: LATEST_MUSIC_MODEL, modelPinned: false } : { model: e.target.value, modelPinned: true })} title={t('Latest follows ElevenLabs\' newest model automatically; pin one only to keep a specific model')}>
           <option value="latest">{t('Latest — {value} (recommended)', { value: MUSIC_MODELS[0].label.split(' — ')[0] })}</option>
           {MUSIC_MODELS.map((m) => <option key={m.id} value={m.id}>{t('📌 Pin: {label}', { label: m.label })}</option>)}
-        </select>{tk.modelPinned && tk.model === 'music_v1' && <div className="note" role="alert">{t('ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.', { date: fmtDate('2027-01-31T00:00:00') })}</div>}</div>
+        </select>{tk.modelPinned && tk.model === 'music_v1' && <div className="note" role="alert">{t('ElevenLabs removes Music v1 on {date}. Songs still pinned to it will fail after that: switch them to Latest.', { date: fmtDate('2027-01-31T00:00:00') })}</div>}</div>}
         <div><label>{t('Takes')}</label><select value={tk.takesN || prefs.takes || 1} onChange={(e) => patch({ takesN: +e.target.value })} style={{ width: 70 }} title={t('Generations per Generate — the best (quality check) becomes the song, the rest are kept as takes')}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
         <label style={{ marginTop: 20 }}><input type="checkbox" checked={!!tk.instrumental} onChange={(e) => patch({ instrumental: e.target.checked })} style={{ width: 'auto', marginInlineEnd: 5 }} />{t('Instrumental')}</label>
-        <button className="mini" style={{ marginTop: 18 }} onClick={() => setAdv((v) => !v)}>{adv ? '▾' : '▸'}{' '}{t('More')}</button>
+        {!g && <button className="mini" style={{ marginTop: 18 }} onClick={() => setAdv((v) => !v)}>{adv ? '▾' : '▸'}{' '}{t('More')}</button>}
       </div>
-      {adv && (
+      {adv && !g && (
         <div className="row" style={{ marginTop: 6, flexWrap: 'wrap', gap: 12, fontSize: 12 }}>
           <label className="row" style={{ margin: 0 }} title={t('Regenerate with the same seed as the current audio (with the same prompt it lands close to it)')}><input type="checkbox" style={{ width: 'auto' }} checked={!!tk.lockSeed} onChange={(e) => patch({ lockSeed: e.target.checked })} />{' '}{t('🔒 Reuse seed')}{' '}{Number.isInteger(tk.seed) ? <code>{tk.seed}</code> : <span className="dim">{t('(none yet)')}</span>}</label>
           <label className="row" style={{ margin: 0 }} title={t('Spell proper names phonetically in the sung lyrics, for better pronunciation')}><input type="checkbox" style={{ width: 'auto' }} checked={tk.phonetic ?? !!prefs.phoneticNames} onChange={(e) => patch({ phonetic: e.target.checked })} />{' '}{t('Phonetic names')}</label>

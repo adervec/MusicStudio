@@ -13,6 +13,9 @@ export function ttsCost(chars = 0) { return chars * TTS_USD_PER_CHAR; }
 // the LOCAL calendar day of a spend (toISOString is UTC, which would file a 22:00 spend at UTC-3 under tomorrow)
 const dayOf = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
+// What was spent in the LOCAL calendar month of `now`.
+export const monthSpend = (entries, now = Date.now()) => { const mo = dayOf(now).slice(0, 7); return (entries || []).reduce((s, e) => s + (dayOf(e.ts || 0).slice(0, 7) === mo ? e.costUsd || 0 : 0), 0); };
+
 // Aggregate usage records → dashboard totals. Each entry: { ts, kind:'music'|'tts', model, source,
 // ms?, chars?, costUsd }.
 export function summarizeUsage(entries) {
@@ -27,8 +30,9 @@ export function summarizeUsage(entries) {
     const day = dayOf(e.ts || 0);
     const d = s.byDay[day] || { cost: 0, calls: 0 };
     d.cost += cost; d.calls++; s.byDay[day] = d;
-    const m = s.byModel[e.model] || { kind: e.kind, calls: 0, ms: 0, chars: 0, cost: 0 };
-    m.calls++; m.ms += e.ms || 0; m.chars += e.chars || 0; m.cost += cost; s.byModel[e.model] = m;
+    const mk = e.vendor && e.vendor !== 'elevenlabs' ? `${e.vendor} · ${e.model}` : e.model; // a row with no vendor is ElevenLabs
+    const m = s.byModel[mk] || { kind: e.kind, calls: 0, ms: 0, chars: 0, cost: 0 };
+    m.calls++; m.ms += e.ms || 0; m.chars += e.chars || 0; m.cost += cost; s.byModel[mk] = m;
     if (e.kind === 'tts') { s.tts.calls++; s.tts.chars += e.chars || 0; s.tts.cost += cost; }
     else { s.music.calls++; s.music.ms += e.ms || 0; s.music.cost += cost; }
   }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Dialog from './Dialog.jsx';
 import { getUsage, clearUsage, getSetting, setSetting } from '../state/db.js';
 import { summarizeUsage, fmtUsd, fmtDuration, poolFrac, poolColor, poolTitle } from '../state/pricing.js';
+import { monthSpend as monthSpendOf } from '../state/pricing.js';
 import { download } from '../backup/fs.js';
 import { t, fmtNum, fmtDateTime } from '../i18n.js';
 
@@ -14,12 +15,11 @@ export default function Dashboard({ credits, onClose }) {
   const [confirm, setConfirm] = useState(false);
   const [budget, setBudget] = useState(0);
   useEffect(() => { getUsage().then(setEntries).catch(() => setEntries([])); getSetting('spendBudget', 0).then(setBudget); }, []);
-  const monthKey = new Date().toISOString().slice(0, 7);
-  const monthSpend = useMemo(() => (entries || []).filter((e) => new Date(e.ts).toISOString().slice(0, 7) === monthKey).reduce((s, e) => s + (e.costUsd || 0), 0), [entries, monthKey]);
+  const monthSpend = useMemo(() => monthSpendOf(entries), [entries]);
   async function saveBudget(v) { setBudget(v); await setSetting('spendBudget', v); }
   function exportCsv() {
-    const rows = [['timestamp', 'kind', 'model', 'source', 'ms', 'chars', 'costUsd']];
-    for (const e of entries || []) rows.push([new Date(e.ts).toISOString(), e.kind || '', e.model || '', e.source || '', e.ms || 0, e.chars || 0, (e.costUsd || 0).toFixed(6)]);
+    const rows = [['timestamp', 'vendor', 'kind', 'model', 'source', 'ms', 'chars', 'costUsd']];
+    for (const e of entries || []) rows.push([new Date(e.ts).toISOString(), e.vendor || 'elevenlabs', e.kind || '', e.model || '', e.source || '', e.ms || 0, e.chars || 0, (e.costUsd || 0).toFixed(6)]);
     download(new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv' }), 'musicstudio-usage.csv');
   }
 

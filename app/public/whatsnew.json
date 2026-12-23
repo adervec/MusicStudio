@@ -2,6 +2,10 @@
  {
   "date": "2026-12-23",
   "items": [
+   "A second music service: add a Google API key in Settings, then pick Google Lyria under \"Make with\" on any song. Each song keeps the service you chose; nothing switches by itself. Not yet confirmed with a paid song.",
+   "The monthly budget now stops a new generation when the month is already over it, unless you choose to go on. The month is your local one.",
+   "If the app closes while a song is being made, the next start tells you so, because the service may have charged for it.",
+   "The spend list shows which service each cost came from.",
    "Your ElevenLabs key is no longer written into backup files. Backups made before today still contain it: keep those files private, or replace the key at ElevenLabs.",
    "Files found in an album folder are checked before they are imported; anything that is not audio is skipped and you are told.",
    "A track of an unknown kind can no longer be sent to paid speech by mistake.",
