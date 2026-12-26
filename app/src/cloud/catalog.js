@@ -42,20 +42,21 @@ export function buildCatalog(projects, groups, syncMap, { device = '', appliedAt
   const albums = (projects || []).map((p) => ({ ...albumEntry(p, groups || [], syncMap), device })).sort(byPath);
   return {
     v: CATALOG_VERSION, updatedAt: now ?? Math.max(appliedAt || 0, ...albums.map((a) => a.updatedAt || 0)), device, publishName, appliedAt,
-    groups: (groups || []).map((g) => ({ id: g.id, name: g.name, parentId: g.parentId || null })),
+    groups: (groups || []).map((g) => ({ id: g.id, name: g.name, parentId: g.parentId || null, device })),
     albums,
   };
 }
 
-// This device's rows replace its old ones; other devices' rows are kept.
+// This device's rows (albums and groups) replace its old ones, also those under the name it last published
+// as (`was`); other devices' rows are kept.
 // ponytail: devices are told apart by their name (Settings → Device name); two desktops both left as
 // "Desktop" still share rows. A random per-device id if that ever bites.
-export function mergeCatalog(local, remote) {
+export function mergeCatalog(local, remote, was = local?.device) {
   if (!local) return remote;
   if (!Array.isArray(remote?.albums)) return local;
-  const theirs = remote.albums.filter((a) => a && (a.device ?? remote.device) !== local.device);
+  const other = (r) => r && ![local.device, was].includes(r.device ?? remote.device), theirs = remote.albums.filter(other);
   const gids = new Set(local.groups.map((g) => g.id));
-  return { ...local, groups: [...local.groups, ...(remote.groups || []).filter((g) => g && !gids.has(g.id))], albums: [...local.albums, ...theirs].sort(byPath) };
+  return { ...local, groups: [...local.groups, ...(remote.groups || []).filter((g) => other(g) && !gids.has(g.id))], albums: [...local.albums, ...theirs].sort(byPath) };
 }
 
 // Requests v1 was { updatedAt, want: [ids] }; v2 adds one record per album. `want` and `updatedAt`

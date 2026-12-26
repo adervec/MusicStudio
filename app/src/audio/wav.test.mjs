@@ -262,6 +262,8 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   const mc = mergeCatalog(cat, remote);
   assert.deepEqual(mc.albums.map((x) => x.id).sort(), ['a', 'b', 'z'], "another desktop's albums kept; this desktop's deleted album stays gone");
   assert.deepEqual(mc.groups.map((g) => g.id), ['g1', 'g9']);
+  const again = mergeCatalog({ ...cat, device: 'Studio', groups: [], albums: cat.albums.map((a) => ({ ...a, device: 'Studio' })) }, mc, 'PC');
+  assert.deepEqual([again.albums.map((x) => x.id).sort(), again.groups.map((g) => g.id)], [['a', 'b', 'z'], ['g9']], 'a renamed desktop takes its rows along; its deleted group stays gone');
   // Requests: one record per album; the newest change per album wins, so two phones both count.
   const rec = (a, b) => { const m = new Map(); for (const r of [...b, ...a]) { const o = m.get(r.id); if (!o || r.updatedAt > o.updatedAt) m.set(r.id, r); } return [...m.values()]; };
   const r0 = buildRequests(['a'], { ids: ['a', 'b'] }, 10);
@@ -687,6 +689,21 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   const sum = summarizeUsage(rows);
   assert.deepEqual(Object.keys(sum.byModel).sort(), ['google · lyria-4', 'music_v2_5']);
   assert.ok(Math.abs(monthSpend(rows, Date.parse('2026-12-20T12:00:00')) - 1.1) < 1e-9, 'the budget counts the local month');
+}
+
+// Cowork director: asks out, answers in as reviewed rows, changes applied and undone.
+{
+  const { directorPayload, directorRows, directorChanges, applyChanges } = await import('../album/director.js');
+  const ps = [{ id: 'p1', title: 'Rain', notes: 'old', tracks: [{ id: 't1', type: 'music', title: 'One', prompt: 'vague', lyrics: '' }, { id: 't2', type: 'dialog', title: 'Talk' }] }];
+  const asks = [{ id: 'a1', projectId: 'p1', trackId: 't1', kind: 'prompt' }, { id: 'a2', projectId: 'p1', trackId: null, kind: 'captions' }, { id: 'a3', projectId: 'p1', trackId: 't2', kind: 'lyrics' }, { id: 'a4', projectId: 'gone', trackId: null, kind: 'shots' }, { id: 'a5', projectId: 'p1', trackId: 't1', kind: 'steal' }];
+  assert.deepEqual(directorPayload(asks, ps).asks.map((a) => a.id), ['a1', 'a2'], 'lyrics for a dialog track, a gone album and an unknown kind are not sent');
+  const rows = directorRows({ answers: [{ askId: 'a1', text: ' slow jazz, brushed drums ' }, { askId: 'a1', text: 'second answer ignored' }, { askId: 'a2', text: 'x'.repeat(9000) }, { askId: 'a4', text: 'no such ask' }, { askId: 'a2' }, { askId: 'zz', text: 'made up' }, null] }, asks, ps);
+  assert.deepEqual(rows.map((r) => [r.id, r.text.length]), [['a1', 24], ['a2', 8000]]);
+  assert.deepEqual(directorRows({ answers: 'nope' }, asks, ps), []);
+  const [next, undo] = applyChanges(ps[0], directorChanges(rows, ['a1', 'a2'], () => 'Captions'));
+  assert.equal(next.tracks[0].prompt, 'slow jazz, brushed drums'); assert.ok(next.notes.startsWith('old\n\nCaptions\nxxx'));
+  assert.equal(directorChanges(rows, ['a2']).length, 1, 'only ticked rows are applied');
+  assert.deepEqual(applyChanges(next, undo)[0], ps[0], 'undo puts every field back');
 }
 
 console.log('ok — wav/pricing/skeleton/path/import/edits/gaps/playlists/backup/paste/sync/catalog/library/markdown/tree self-check passed');

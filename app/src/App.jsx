@@ -10,6 +10,7 @@ import { qcMetrics, qcGrade } from './audio/qc.js';
 import { decodeBlob } from './audio/wav.js';
 import { takeToRep, repAsTake, estimateJobs } from './album/takes.js';
 import { audioFile } from './audio/sniff.js';
+import { applyChanges } from './album/director.js';
 import { composeLyria, isGoogle, lyriaModel } from './api/google.js';
 import { monthSpend, fmtUsd } from './state/pricing.js';
 import { buildTaste } from './album/taste.js';
@@ -1028,7 +1029,9 @@ export default function App() {
     const at = appliedAt ?? (await getSetting('driveAppliedAt', 0));
     const cat = buildCatalog(projects, groups, map, { device: prefs.deviceName || 'Desktop', appliedAt: at, publishName: pubDir?.name || '' });
     let out = cat; // read-merge-write: other desktops' rows survive, and nothing is written if nothing changed
-    await driveSync(CATALOG_FILE, { load: () => cat, save: (doc) => { out = doc; }, merge: mergeCatalog });
+    const was = await getSetting('driveDevice', cat.device); // the name this desktop last published under
+    await driveSync(CATALOG_FILE, { load: () => cat, save: (doc) => { out = doc; }, merge: (a, b) => mergeCatalog(a, b, was) });
+    if (was !== cat.device || !(await getSetting('driveDevice', ''))) await setSetting('driveDevice', cat.device);
     setCatalog(out);
     return out;
   }
@@ -1233,6 +1236,12 @@ export default function App() {
       if (activeRef.current?.id === id) { activeRef.current = next; setActive(next); } // opened meanwhile
     }
     if (saved.size) setProjectsNow(projectsRef.current.map((x) => { const s = saved.get(x.id); return s && (s.updatedAt || 0) >= (x.updatedAt || 0) ? s : x; }));
+  }
+  // Words from the cowork director (or their undo) → the albums; returns what to put back.
+  async function applyDirector(changes) {
+    const undo = new Map();
+    await updateMany([...new Set(changes.map((c) => c.projectId))].map((id) => [id, (p) => { const [next, u] = applyChanges(p, changes); undo.set(id, u); return next; }]));
+    return [...undo.values()].flat();
   }
   // The same change to many tracks across albums (rate or favourite from the Library).
   const patchTracks = (batches, up) => updateMany(batches.map((b) => { const ids = new Set(b.trackIds); return [b.projectId, (p) => ({ ...p, tracks: (p.tracks || []).map((tk) => (ids.has(tk.id) ? { ...tk, ...up } : tk)) })]; }));
@@ -1558,7 +1567,7 @@ export default function App() {
       {modal === 'fromVideo' && active && <FromVideo onCreate={createFromVideo} onClose={() => setModal(null)} />}
       {modal === 'queue' && <GenQueue jobs={jobs} onCancel={cancelJob} onRetry={(j) => enqueue(j.projectId, [j.trackId], { kind: j.kind, variation: j.variation, plan: j.plan, videos: j.videos, video: j.video })} onClear={() => setJobsBoth((js) => js.filter((j) => j.state === 'queued' || j.state === 'running'))} onOpenAlbum={(id) => { setModal(null); go('album', id); }} onClose={() => setModal(null)} />}
       {modal === 'dashboard' && <Dashboard credits={credits} onClose={() => setModal(null)} />}
-      {modal === 'cowork' && <Cowork projects={projects} groups={groups} onClose={() => setModal(null)} />}
+      {modal === 'cowork' && <Cowork projects={projects} groups={groups} onClose={() => setModal(null)} onDirector={applyDirector} />}
       {modal === 'build' && <BuildAlbum groups={groups} busy={wizBusy} onCreate={buildAlbum} onClose={() => setModal(null)} />}
       {modal === 'reorg' && <Reorganize groups={groups} projects={projects} busy={wizBusy} onApply={applyRearrange} onClose={() => setModal(null)} />}
       {modal === 'sync' && pubDir && <DeviceSync projects={projects} groups={groups} syncMap={syncMap} deviceName={pubDir.name} busy={syncBusy} onApply={applySync} onClose={() => setModal(null)} />}

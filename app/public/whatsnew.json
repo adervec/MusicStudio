@@ -1,5 +1,17 @@
 [
  {
+  "date": "2026-12-26",
+  "items": [
+   "Ask the director: in Cowork, ask an AI for a sharper prompt, lyrics, captions for posts or a video shot list, for any song or album. Each answer waits for your review, can be undone, and costs nothing. It needs you signed in and the AI runner on your computer, so an answer can take half an hour."
+  ]
+ },
+ {
+  "date": "2026-12-26",
+  "items": [
+   "Two computers publishing to the same cloud catalogue no longer remove each other's albums, and deleted groups or an old device name no longer linger there."
+  ]
+ },
+ {
   "date": "2026-12-23",
   "items": [
    "A second music service: add a Google API key in Settings, then pick Google Lyria under \"Make with\" on any song. Each song keeps the service you chose; nothing switches by itself. Not yet confirmed with a paid song.",
