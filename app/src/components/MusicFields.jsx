@@ -4,7 +4,7 @@ import { MUSIC_MODELS, LATEST_MUSIC_MODEL, MUSIC_PROMPT_MAX, musicModelFor } fro
 import { draftPlan } from '../api/music.js';
 import { chooseTake } from '../album/takes.js';
 import { fmtDuration, fmtUsd } from '../state/pricing.js';
-import { LYRIA_MODELS, isGoogle, lyriaModel } from '../api/google.js';
+import { SONG_MODELS, songVendor } from '../api/vendors.js';
 import { t, fmtNum, fmtDate } from '../i18n.js';
 import { ask, toast } from '../ui.jsx';
 import NumInput from './NumInput.jsx';
@@ -30,7 +30,7 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
   const [adv, setAdv] = useState(false);
   const [ip, setIp] = useState(null); // section-regeneration form { from, to, text, styles }
   const model = musicModelFor(tk);
-  const g = isGoogle(tk), gm = lyriaModel(tk); // Google takes a prompt only: no plan, seed, finetune or section redo
+  const sv = songVendor(tk), g = !!sv, gm = sv?.model; // another service takes a prompt and lyrics only: no plan, seed, finetune or section redo
   const takes = tk.takes || [];
 
   async function draft() {
@@ -67,16 +67,16 @@ export default function MusicFields({ t: tk, patch, prefs, apiKey, player, finet
           </div>
           {!tk.instrumental && <>
             <label>{t('Lyrics (optional)')}</label>
-            <textarea rows={2} value={tk.lyrics || ''} onChange={(e) => patch({ lyrics: e.target.value })} placeholder={g ? t('Leave empty to let Google write them') : t('Leave empty to let ElevenLabs write them')} />
+            <textarea rows={2} value={tk.lyrics || ''} onChange={(e) => patch({ lyrics: e.target.value })} placeholder={g ? t('Leave empty to let {service} write them', { service: sv.service }) : t('Leave empty to let ElevenLabs write them')} />
           </>}
         </>}
 
       <div className="row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
-        <div><label>{t('Make with')}</label><select value={g ? gm.id : ''} onChange={(e) => patch(e.target.value ? { vendor: 'google', gModel: e.target.value } : { vendor: '' })} title={t('Which service makes this song. Nothing changes vendor by itself.')}>
+        <div><label>{t('Make with')}</label><select value={g ? gm.vendor + ' ' + gm.id : ''} onChange={(e) => { const [vendor, gModel] = e.target.value.split(' '); patch(vendor ? { vendor, gModel } : { vendor: '' }); }} title={t('Which service makes this song. Nothing changes vendor by itself.')}>
           <option value="">ElevenLabs</option>
-          {LYRIA_MODELS.map((m) => <option key={m.id} value={m.id}>{t('Google {model} — {price} a song, up to {max}', { model: m.label, price: fmtUsd(m.usd), max: fmtDuration(m.maxSec * 1000) })}</option>)}
+          {SONG_MODELS.map((m) => <option key={m.id} value={m.vendor + ' ' + m.id}>{t('{model} — about {price} for this song, up to {max}', { model: m.name, price: fmtUsd(songVendor({ ...tk, vendor: m.vendor, gModel: m.id }).usd), max: fmtDuration(m.maxSec * 1000) })}{m.instrumentalOnly ? ' · ' + t('instrumental only') : ''}</option>)}
         </select></div>
-        {(g || !tk.usePlan) && <div><label>{g ? t('Length (sec, about)') : t('Length (sec)')}</label><NumInput min={g ? 30 : 3} max={g ? gm.maxSec : 600} value={Math.round((tk.lengthMs || 60000) / 1000)} onChange={(v) => patch({ lengthMs: Math.round(v * 1000) })} style={{ width: 90 }} /></div>}
+        {(g || !tk.usePlan) && <div><label>{g ? t('Length (sec, about)') : t('Length (sec)')}</label><NumInput min={g ? gm.minSec : 3} max={g ? gm.maxSec : 600} value={Math.round((tk.lengthMs || 60000) / 1000)} onChange={(v) => patch({ lengthMs: Math.round(v * 1000) })} style={{ width: 90 }} /></div>}
         {!g && <div className="grow"><label>{t('Model')}</label><select value={tk.modelPinned ? model : 'latest'} onChange={(e) => patch(e.target.value === 'latest' ? { model: LATEST_MUSIC_MODEL, modelPinned: false } : { model: e.target.value, modelPinned: true })} title={t('Latest follows ElevenLabs\' newest model automatically; pin one only to keep a specific model')}>
           <option value="latest">{t('Latest — {value} (recommended)', { value: MUSIC_MODELS[0].label.split(' — ')[0] })}</option>
           {MUSIC_MODELS.map((m) => <option key={m.id} value={m.id}>{t('📌 Pin: {label}', { label: m.label })}</option>)}

@@ -11,7 +11,7 @@ operated by this project.
 | Data | Where it lives |
 |---|---|
 | Albums, groups, playlists, track prompts, settings | Your browser's IndexedDB, on your device |
-| Your ElevenLabs and Google API keys | Your browser's local storage, on your device; left out of backup files |
+| Your ElevenLabs, Google and fal.ai API keys | Your browser's local storage, on your device; left out of backup files |
 | Generated and uploaded audio | Your browser's IndexedDB **and** the local folder you choose |
 | Published albums (tracks + playlist) | The local "publish" folder you choose |
 
@@ -26,6 +26,8 @@ directly from your browser to the ElevenLabs API to fulfil that request. This is
 billing data is collected by this app.
 
 **Google (optional).** If you add a Google API key and choose Google for a song, that song's prompt, lyrics and your key are sent to Google's Gemini API (generativelanguage.googleapis.com), under Google's own terms. Nothing is sent to Google for songs made with ElevenLabs.
+
+**fal.ai (optional).** If you add a fal.ai key and choose a fal.ai model for a song, that song's prompt, lyrics and your key are sent to fal.ai (queue.fal.run), and the finished audio is fetched from fal.media, under fal.ai's own terms.
 
 **Google Drive (optional).** If you enable the phone-remote feature, the app requests the
 `drive.appdata` scope and signs you in with Google. This scope grants access **only to a private,

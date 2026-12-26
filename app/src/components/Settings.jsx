@@ -14,6 +14,7 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
   const [key, setKey] = useState(apiKey || '');
   const [gKey, setGKey] = useState(() => getKeys().google || '');
   const [gTest, setGTest] = useState('');
+  const [fKey, setFKey] = useState(() => getKeys().fal || '');
   async function testG() { setGTest(t('Checking…')); try { await testGoogleKey(gKey); setGTest(t('✓ Google accepts this key. Lyria also needs billing switched on for it.')); } catch (e) { setGTest('✕ ' + e.message); } }
   const [p, setP] = useState(prefs);
   const [testing, setTesting] = useState('');
@@ -32,7 +33,7 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
 
   return (
     <Dialog title={t('Settings')} onClose={onClose} width={560} guard
-      footer={<><button onClick={onClose}>{t('Cancel')}</button><button className="primary" onClick={() => { saveKey('google', gKey.trim()); onSave(key, p); }}>{t('Save')}</button></>}>
+      footer={<><button onClick={onClose}>{t('Cancel')}</button><button className="primary" onClick={() => { saveKey('google', gKey.trim()); saveKey('fal', fKey.trim()); onSave(key, p); }}>{t('Save')}</button></>}>
       <div className="section">{t('ElevenLabs API key')}</div>
       <div className="row">
         <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={t('xi-...')} autoComplete="off" />
@@ -49,6 +50,10 @@ export default function Settings({ finetunes = [], projects = [], onRefreshFinet
       </div>
       {gTest && <p className="note">{gTest}</p>}
       <p className="note">{t('Optional. Stored on this device only, left out of backups, sent solely to Google. Make one at aistudio.google.com → API keys, restrict it to the Gemini API and set a spending limit on its project. Not yet confirmed with a paid song: the first one you make is the test.')}</p>
+
+      <div className="section">{t('fal.ai API key (more song models)')}</div>
+      <input type="password" value={fKey} onChange={(e) => setFKey(e.target.value)} placeholder="…" autoComplete="off" aria-label={t('fal.ai API key (more song models)')} />
+      <p className="note">{t('Optional. Stored on this device only, left out of backups, sent solely to fal.ai. Make one at fal.ai → Dashboard → Keys and add a small prepaid balance: a balance is the only spending limit fal.ai has. There is no free way to test a fal.ai key, and no paid song has been made with this yet: the first one you make is the test.')}</p>
 
       <div className="section">{t('Font')}</div>
       {/* shared picker from https://adervec.github.io/font.js; the choice applies to every app by this maker */}

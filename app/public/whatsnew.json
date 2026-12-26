@@ -2,6 +2,7 @@
  {
   "date": "2026-12-26",
   "items": [
+   "More song models through fal.ai: add a fal.ai key in Settings, then pick ACE-Step, MiniMax Music 3, Mureka 9.5 or Stable Audio 2.5 under \"Make with\". Each choice shows what this song would cost. A slow song is saved while it is being made, so closing or reloading the app picks it up instead of paying twice. Not yet confirmed with a paid song.",
    "Ask the director: in Cowork, ask an AI for a sharper prompt, lyrics, captions for posts or a video shot list, for any song or album. Each answer waits for your review, can be undone, and costs nothing. It needs you signed in and the AI runner on your computer, so an answer can take half an hour."
   ]
  },

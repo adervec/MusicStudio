@@ -706,4 +706,27 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
   assert.deepEqual(applyChanges(next, undo)[0], ps[0], 'undo puts every field back');
 }
 
+// Third vendor (fal.ai): which endpoint and input each model gets, prices, and the audio address guard.
+{
+  const { falRequest, falCost, falAudioUrl, onQueue } = await import('../api/fal.js');
+  const { songVendor } = await import('../api/vendors.js');
+  const base = { type: 'music', vendor: 'fal', prompt: 'slow jazz', lengthMs: 90000 };
+  assert.deepEqual(falRequest({ ...base, gModel: 'fal-ai/ace-step' }), { path: 'fal-ai/ace-step/prompt-to-audio', input: { prompt: 'slow jazz', duration: 90 } });
+  assert.deepEqual(falRequest({ ...base, gModel: 'fal-ai/ace-step', instrumental: true, lyrics: 'ignored' }), { path: 'fal-ai/ace-step', input: { tags: 'slow jazz', lyrics: '[inst]', duration: 90 } });
+  assert.ok(Math.abs(falCost({ ...base, gModel: 'fal-ai/ace-step' }) - 0.018) < 1e-9);
+  assert.throws(() => falRequest({ ...base, gModel: 'minimax/music-3' }), /lyrics/);
+  assert.equal(falRequest({ ...base, gModel: 'minimax/music-3', lyrics: '[verse]\nrain' }).input.lyrics, '[verse]\nrain');
+  assert.ok(Math.abs(falCost({ ...base, gModel: 'minimax/music-3' }) - 0.18) < 1e-9);
+  assert.equal(falRequest({ ...base, gModel: 'mureka/v9.5/generate/song' }).input.duration, 120, 'length is clamped to what the model takes');
+  assert.equal(falCost({ ...base, gModel: 'mureka/v9.5/generate/song' }), 0.5); assert.equal(falCost({ ...base, gModel: 'mureka/v9.5/generate/song', lyrics: 'la' }), 0.15);
+  assert.throws(() => falRequest({ ...base, gModel: 'mureka/v9.5/generate/song', instrumental: true }), /vocals/);
+  assert.equal(falRequest({ ...base, gModel: 'fal-ai/stable-audio-25/text-to-audio', lengthMs: 999000 }).input.seconds_total, 190);
+  assert.equal(falAudioUrl({ audio: { url: 'https://v3.fal.media/files/a/b.wav' } }), 'https://v3.fal.media/files/a/b.wav');
+  assert.equal(falAudioUrl({ audio: 'https://fal.media/x.mp3' }), 'https://fal.media/x.mp3');
+  for (const bad of ['https://evil.example/x.wav', 'https://fal.media.evil.example/x.wav', 'http://fal.media/x.wav', 'javascript:alert(1)']) assert.throws(() => falAudioUrl({ audio: { url: bad } }), /unexpected|no audio/);
+  assert.throws(() => falAudioUrl({}), /no audio/);
+  assert.equal(onQueue('https://queue.fal.run/fal-ai/ace-step/requests/1/status'), 'https://queue.fal.run/fal-ai/ace-step/requests/1/status'); assert.equal(onQueue('https://queue.fal.run.evil.example/x'), null);
+  assert.equal(songVendor({ type: 'music' }), null); assert.equal(songVendor({ vendor: 'fal', gModel: 'nope' }).model.id, 'fal-ai/ace-step'); assert.equal(songVendor({ vendor: 'google', gModel: 'lyria-4' }).usd, 0.1);
+}
+
 console.log('ok — wav/pricing/skeleton/path/import/edits/gaps/playlists/backup/paste/sync/catalog/library/markdown/tree self-check passed');
