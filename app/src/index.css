@@ -317,3 +317,12 @@ th, td { text-align: start; padding: 5px 8px; border-bottom: 1px solid var(--lin
 [dir=rtl] .take-row.now { box-shadow: inset -3px 0 0 var(--accent); }
 
 .att-md-frame { display: block; width: 100%; height: 200px; border: 0; background: var(--bg); }
+
+/* post kit */
+.postkit { display: flex; gap: 18px; flex-wrap: wrap; }
+.postkit > .grow { min-width: 260px; flex: 1; }
+.pk-label { font-size: 12px; color: var(--dim); margin: 12px 0 4px; }
+.pk-item { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--text); margin: 0; padding: 6px 0; min-height: 32px; }
+.pk-item input { width: auto; }
+.pk-side { flex: 0 0 auto; margin-inline: auto; }
+.pk-preview { display: block; max-width: min(300px, 70vw); max-height: 340px; width: auto; height: auto; border-radius: 10px; border: 1px solid var(--line); }

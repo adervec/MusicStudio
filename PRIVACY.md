@@ -14,6 +14,7 @@ operated by this project.
 | Your ElevenLabs, Google and fal.ai API keys | Your browser's local storage, on your device; left out of backup files |
 | Generated and uploaded audio | Your browser's IndexedDB **and** the local folder you choose |
 | Published albums (tracks + playlist) | The local "publish" folder you choose |
+| Post kit pictures and videos | Made in your browser; saved to the album's `post/` folder, or your downloads. Nothing is sent to anyone |
 
 Folder access uses the browser's File System Access API and only ever reaches folders you explicitly
 pick. You can clear everything at any time via your browser's site-data controls.

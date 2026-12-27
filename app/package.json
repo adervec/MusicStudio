@@ -10,7 +10,9 @@
     "test": "node src/audio/wav.test.mjs"
   },
   "dependencies": {
+    "gifenc": "1.0.3",
     "idb": "^8.0.3",
+    "mediabunny": "1.66.8",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

@@ -5,6 +5,7 @@
 import { recordUsage } from '../state/db.js';
 import { musicCost } from '../state/pricing.js';
 import { t } from '../i18n.js';
+import { wordLines } from '../post/kit.js';
 
 const BASE = 'https://api.elevenlabs.io/v1';
 const spent = () => globalThis.dispatchEvent?.(new Event('musicstudio:spent'));
@@ -135,15 +136,9 @@ export function inpaintPlan(songId, durMs, fromMs, toMs, chunk) {
 // Word timestamps → LRC (synced lyrics; foobar2000 and most players read <audio>.lrc). New line on a
 // pause > 0.8 s, sentence end, or every 9 words.
 export function lrcFromWords(words, { title = '', artist = '', album = '' } = {}) {
-  const w = (words || []).filter((x) => String(x.word || '').trim());
-  if (!w.length) return '';
+  const lines = wordLines(words);
+  if (!lines.length) return '';
   const stamp = (ms) => { const s = Math.max(0, ms) / 1000; return `[${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}]`; };
-  const lines = []; let cur = [];
-  w.forEach((x, i) => {
-    cur.push(x);
-    const nx = w[i + 1], word = String(x.word).trim();
-    if (!nx || nx.start_ms - x.end_ms > 800 || /[.!?…]$/.test(word) || cur.length >= 9) { lines.push(cur); cur = []; }
-  });
   const head = [title && `[ti:${title}]`, artist && `[ar:${artist}]`, album && `[al:${album}]`].filter(Boolean);
   return [...head, ...lines.map((l) => stamp(l[0].start_ms) + l.map((x) => String(x.word).trim()).join(' '))].join('\n') + '\n';
 }

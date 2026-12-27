@@ -1,5 +1,11 @@
 [
  {
+  "date": "2026-12-27",
+  "items": [
+   "Post kit: on an album, \"Post kit\" turns a finished song into things to post. The cover in tall, square and wide sizes, lyric cards, an audiogram (a video with the song and a moving sound wave), a lyric video, an 8-second Spotify Canvas loop and a small GIF. Pick the shape and which part of the song to use. Everything is made on your device, costs nothing, and the song itself is never changed. Lyric videos go word by word for songs that carry word timing, otherwise line by line."
+  ]
+ },
+ {
   "date": "2026-12-26",
   "items": [
    "More song models through fal.ai: add a fal.ai key in Settings, then pick ACE-Step, MiniMax Music 3, Mureka 9.5 or Stable Audio 2.5 under \"Make with\". Each choice shows what this song would cost. A slow song is saved while it is being made, so closing or reloading the app picks it up instead of paying twice. Not yet confirmed with a paid song.",

@@ -730,3 +730,27 @@ import { bufToB64, b64ToBuf } from '../state/db.js';
 }
 
 console.log('ok — wav/pricing/skeleton/path/import/edits/gaps/playlists/backup/paste/sync/catalog/library/markdown/tree self-check passed');
+
+// post kit: lyric cards, line timing, wrapping, loudness outline
+{
+  const K = await import('../post/kit.js');
+  assert.deepEqual(K.stanzas('[Verse 1]\nred sky\nblue sea\n\n[Chorus]\nrow\n'), [['red sky', 'blue sea'], ['row']], 'tags dropped, blank line splits');
+  assert.equal(K.stanzas('a\nb\nc\nd\ne\nf\ng').length, 2, 'a long verse is split');
+  assert.equal(K.stanzas(Array(100).fill('x').join('\n\n')).length, 20, 'capped');
+  const words = [{ word: 'Row', start_ms: 1000, end_ms: 1300 }, { word: 'home.', start_ms: 1400, end_ms: 1900 }, { word: 'Now', start_ms: 5000, end_ms: 5200 }];
+  const byWord = K.timedLines({ words, lrc: '[00:09.00]ignored', lyrics: 'ignored' });
+  assert.equal(byWord.byWord, true); assert.equal(byWord.lines.length, 2); assert.equal(byWord.lines[0].text, 'Row home.'); assert.equal(byWord.lines[1].t, 5);
+  const byLrc = K.timedLines({ lrc: '[ti:Song]\n[00:02.50]one\n[01:00.00]two\n', lyrics: 'x' });
+  assert.deepEqual(byLrc.lines.map((l) => l.t), [2.5, 60], 'lrc times, header skipped'); assert.equal(byLrc.exact, true);
+  const guess = K.timedLines({ lyrics: '[Verse]\na\nb\n\nc', durSec: 100 });
+  assert.equal(guess.exact, false); assert.equal(guess.lines.length, 3); assert.ok(guess.lines[0].t > 0 && guess.lines[2].t < 100);
+  assert.equal(K.lineAt(byLrc.lines, 1), -1); assert.equal(K.lineAt(byLrc.lines, 30), 0); assert.equal(K.lineAt(byLrc.lines, 61), 1);
+  const m = (s) => s.length * 10;
+  assert.deepEqual(K.wrap(m, 'aa bb cc', 50), ['aa bb', 'cc']);
+  assert.deepEqual(K.wrap(m, 'abcdefghij', 40), ['abcd', 'efgh', 'ij'], 'an over-long word is split');
+  const env = K.envelope([new Float32Array([0.5, 0, 0, 0, 0.25, 0, 0, 0]), new Float32Array(8)], 4, 1);
+  assert.deepEqual([...env], [1, 0.5], 'peak per window, loudest = 1');
+  const M2 = await import('../api/music.js');
+  assert.equal(M2.lrcFromWords(words), '[00:01.00]Row home.\n[00:05.00]Now\n', 'lrc still built the same way');
+  console.log('PASS post kit');
+}

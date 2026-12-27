@@ -17,6 +17,7 @@ is stored on-device and sent only to ElevenLabs.
 - **Edit & preview** — waveforms with click-to-seek, trim/fade/gain, reorder, favorites, multi-select,
   shuffle/repeat, static and rule-based dynamic playlists.
 - **Export** — tagged track files (+ cover art, + `.m3u`) or one crossfaded album mixdown.
+- **📣 Post kit** — turn a finished song into cover sizes, lyric cards, an audiogram, a lyric video, a Spotify Canvas loop and a GIF, encoded in the browser (no vendor, no cost).
 - **Local backup folder** — every clip is mirrored to disk; if the browser database is cleared, the
   folder restores everything, audio included.
 - **Agent workflow** — the backup folder holds an `AGENT.md` and one `album.json` per album, so a

@@ -223,7 +223,7 @@ const TrackRow = memo(function TrackRow({ tk, i, n, open, selected, dup, drop, n
 // The album builder: curate prompts, generate music, splice dialog / uploads, reorder, edit
 // (trim/fade/volume), and preview. `updateProject((prev)=>next)` persists. App gives each album its
 // own Editor (keyed by id), so nothing here — selection, open rows — leaks from one album to the next.
-export default function Editor({ project, apiKey, prefs, voices, ttsModels = TTS_MODELS, backupReady, group, onTheme, coverUrl, updateProject, updateAlbum, backupClip, writeSkeleton, onSetCover, onClearCover, onDuplicateAlbum, onCopyPath, onExport, onMetadata, onAttachments, onLoadSkeleton, onScanFolder, onListAlbumAudio, onLinkFile, onGenerate, onUpload, onDeleteTakes, onInpaint, onFromSong, onFromVideo, onStems, finetunes = [], queued = 0, playlists, onAddToPlaylist, onPublish, publishName,
+export default function Editor({ project, apiKey, prefs, voices, ttsModels = TTS_MODELS, backupReady, group, onTheme, coverUrl, updateProject, updateAlbum, backupClip, writeSkeleton, onSetCover, onClearCover, onDuplicateAlbum, onCopyPath, onExport, onPostKit, onMetadata, onAttachments, onLoadSkeleton, onScanFolder, onListAlbumAudio, onLinkFile, onGenerate, onUpload, onDeleteTakes, onInpaint, onFromSong, onFromVideo, onStems, finetunes = [], queued = 0, playlists, onAddToPlaylist, onPublish, publishName,
   onRename, onRemoveTracks, focusTitle = false, focusTrack = null, allOpen = false, onAllOpen }) {
   const tracks = project.tracks || [];
   const player = usePlayer();
@@ -411,6 +411,7 @@ export default function Editor({ project, apiKey, prefs, voices, ttsModels = TTS
           <button onClick={() => player.playQueue(tracks.filter((tk) => tk.clipId))} disabled={!readyCount}>{t('▶ Play all')}</button>
           <button onClick={() => player.enqueue(tracks.filter((tk) => tk.clipId))} disabled={!readyCount} title={t('Add this album to the end of the play queue')}>{t('＋♫ Queue')}</button>
           <button onClick={onPublish} disabled={!readyCount} title={publishName ? t('Write tagged tracks + playlist to {publishName}/', { publishName: publishName }) : t('Set a publish folder in Settings (e.g. a phone-synced drive)')}>{t('⇪ Publish')}</button>
+          <button onClick={onPostKit} disabled={!readyCount} title={t('Pictures and short videos for posting a song: cover sizes, lyric cards, audiogram, lyric video, Canvas loop, GIF')}>{t('📣 Post kit')}</button>
           <button className="primary" onClick={onExport} disabled={!readyCount}>{t('⤓ Export album')}</button>
         </div>
         <div className="row ed-status">

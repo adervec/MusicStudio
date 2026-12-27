@@ -28,6 +28,7 @@ import Sidebar from './components/Sidebar.jsx';
 import Settings from './components/Settings.jsx';
 import Dashboard from './components/Dashboard.jsx';
 import Export from './components/Export.jsx';
+import PostKit from './components/PostKit.jsx';
 import Metadata from './components/Metadata.jsx';
 import Attachments from './components/Attachments.jsx';
 import Import from './components/Import.jsx';
@@ -1557,7 +1558,7 @@ export default function App() {
                 group={groups.find((g) => g.id === active.parentId)} onTheme={setGroupTheme} coverUrl={coverUrl}
                 updateProject={updateProject} updateAlbum={updateProjectById} backupClip={backupClip} writeSkeleton={writeSkeleton}
                 onSetCover={setCover} onClearCover={clearCover} onDuplicateAlbum={() => duplicateAlbum(active)} onCopyPath={() => copyAlbumPath(active)}
-                onExport={() => setModal('export')} onMetadata={() => setModal('metadata')} onAttachments={() => { setAttGroupId(null); setModal('attachments'); }} onLoadSkeleton={loadSkeleton} onScanFolder={scanAlbumFolder} onListAlbumAudio={listAlbumAudio} onLinkFile={linkTrackFile} onGenerate={(ids) => enqueue(active.id, ids)} onUpload={(files) => uploadTracks(active.id, files)} onDeleteTakes={deleteTakes} onInpaint={inpaintTrack} finetunes={finetunes} onFromSong={() => setModal('fromSong')} onFromVideo={() => setModal('fromVideo')} onStems={(tk, variation) => enqueue(active.id, [tk.id], { kind: 'stems', variation })} queued={activeJobs.filter((j) => j.projectId === active.id).length}
+                onExport={() => setModal('export')} onPostKit={() => setModal('postkit')} onMetadata={() => setModal('metadata')} onAttachments={() => { setAttGroupId(null); setModal('attachments'); }} onLoadSkeleton={loadSkeleton} onScanFolder={scanAlbumFolder} onListAlbumAudio={listAlbumAudio} onLinkFile={linkTrackFile} onGenerate={(ids) => enqueue(active.id, ids)} onUpload={(files) => uploadTracks(active.id, files)} onDeleteTakes={deleteTakes} onInpaint={inpaintTrack} finetunes={finetunes} onFromSong={() => setModal('fromSong')} onFromVideo={() => setModal('fromVideo')} onStems={(tk, variation) => enqueue(active.id, [tk.id], { kind: 'stems', variation })} queued={activeJobs.filter((j) => j.projectId === active.id).length}
                 playlists={playlists} onAddToPlaylist={addTracksToPlaylist} onPublish={() => publishOne(active)} publishName={pubDir?.name}
                 onRename={(v) => renameAlbum(active, v)} onRemoveTracks={removeTracks} focusTitle={edNav?.id === active.id && edNav.rename} focusTrack={edNav?.id === active.id ? edNav.track : null}
                 allOpen={allOpen} onAllOpen={(v) => { setAllOpen(v); setSetting('editorAllOpen', v).catch(() => {}); }} />
@@ -1585,6 +1586,7 @@ export default function App() {
       {modal === 'reorg' && <Reorganize groups={groups} projects={projects} busy={wizBusy} onApply={applyRearrange} onClose={() => setModal(null)} />}
       {modal === 'sync' && pubDir && <DeviceSync projects={projects} groups={groups} syncMap={syncMap} deviceName={pubDir.name} busy={syncBusy} onApply={applySync} onClose={() => setModal(null)} />}
       {modal === 'export' && active && <Export project={active} backupDir={dir} backupName={dir?.name} albumDir={albumPath(active)} gapMs={prefs.gapMs} onClose={() => setModal(null)} />}
+      {modal === 'postkit' && active && <PostKit project={active} backupDir={dir} backupName={dir?.name} albumDir={albumPath(active)} onClose={() => setModal(null)} />}
       {modal === 'metadata' && active && <Metadata project={active} onChange={updateProject} onClose={() => { setModal(null); writeSkeleton(); }} />}
       {modal === 'attachments' && (attGroupId ? groups.some((g) => g.id === attGroupId) : active) && <Attachments project={attGroupId ? groups.find((g) => g.id === attGroupId) : active} title={attGroupId ? t('Group attachments — {name}', { name: groups.find((g) => g.id === attGroupId)?.name }) : t('Album attachments')} where={attGroupId ? 'group' : 'album'} onAddNote={addNote} onAddFiles={addFiles} onDelete={removeAttachment} onDownload={downloadAttachment} onClose={() => setModal(null)} />}
       {modal === 'import' && dir && (
